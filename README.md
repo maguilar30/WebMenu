@@ -1,0 +1,118 @@
+# WebMenu
+
+WebMenu is a multi-restaurant menu site. Each restaurant is its own tenant: its dishes, prices, photos, and branding are not shared with the others. Guests open a menu from a link or a QR code and do not need an account.
+
+The app is plain PHP 8.2 or newer (including PHP 8.5) and MySQL or MariaDB. It has no framework. It runs locally on XAMPP and on shared hosting such as WebhostingPad.
+
+## Who can sign in
+
+| Role | What they can do |
+| --- | --- |
+| Guest | Browse published menus. No account. |
+| Registered user | Same public menus, plus a saved sign-in. |
+| Restaurant admin | One restaurant only: categories, dishes, branding, logo, and that restaurant's QR code. |
+| System admin | Every restaurant, user accounts, passwords, and the homepage advertising carousel. |
+
+Restaurant admins cannot open another restaurant's admin pages. System admins are not tied to a restaurant.
+
+## What the public site does
+
+- Homepage lists published restaurants and can be searched by name or address.
+- Guests and registered users see an advertising carousel on the homepage. Admins see the directory without the carousel.
+- A menu is available at `/m/{slug}` (for example `/m/harbor-and-rye`) when the restaurant is active and published.
+- The menu uses the restaurant's color, logo, contact details, categories, and dishes. Unavailable dishes can be hidden or shown as unavailable.
+- Owners and system admins can preview an unpublished menu. Guests cannot.
+
+## What admins manage
+
+Restaurant admin:
+
+- Categories and dishes (name, description, price, photo, availability, order)
+- Branding: name, tagline, description, logo, colors, phone, address, website, email, currency symbol, publish flag
+- A QR code for that restaurant's public link
+- Their own account password
+
+System admin:
+
+- Create and edit restaurants, including which account owns each one
+- Create users and set or reset any password
+- Homepage ads: image, title, description, optional price, show or hide, order, edit, and delete
+
+Photos are JPG, PNG, WEBP, or GIF, up to 5 MB and 8000 pixels on a side. The app asks PHP to allow uploads up to 8 MB (`upload_max_filesize`) and forms up to 16 MB (`post_max_size`).
+
+## Local setup (XAMPP)
+
+This copy was built against XAMPP at `C:\xampp2026` (Apache, PHP 8.2, MariaDB). PHP and MySQL do not need to be on your PATH if you call them from that folder.
+
+1. Start Apache and MySQL from the XAMPP control panel.
+2. Point the site at this folder. With the project in `C:\Users\your-user\WebMenu`, a directory junction is enough:
+
+   ```bat
+   mklink /J C:\xampp2026\htdocs\webmenu C:\Users\magui\WebMenu
+   ```
+
+   Apache needs `AllowOverride All` for `htdocs` and `rewrite_module` loaded, so `/m/{slug}` works.
+3. Create the database and demo data:
+
+   ```bat
+   C:\xampp2026\mysql\bin\mysql.exe -u root -e "source C:/Users/your-user/WebMenu/sql/schema.sql"
+   ```
+
+   `sql/schema.sql` drops and recreates the `webmenu` database. Do not import it over a database you want to keep.
+4. Open [http://localhost/webmenu/](http://localhost/webmenu/).
+
+`config/app.php` defaults to host `127.0.0.1`, database `webmenu`, user `root`, and an empty password. Change `pass` if your MySQL root password is not empty. Leave `base_url` empty so the app detects whether it lives at `/` or in a subfolder such as `/webmenu`.
+
+### Demo accounts
+
+These accounts are created by `sql/schema.sql`. Change them before anyone else can reach the site.
+
+| Email | Password | Role |
+| --- | --- | --- |
+| admin@webmenu.test | Password!Admin | System admin |
+| owner@harbor.test | Password!Harbor | Harbor & Rye |
+| owner@mesa.test | Password!Mesa | Mesa Verde |
+| member@webmenu.test | Password!Guest | Registered user |
+
+Harbor & Rye is at `/m/harbor-and-rye`. Mesa Verde is at `/m/mesa-verde`.
+
+## Password reset
+
+- With `env` set to `local`, the forgot-password page shows the reset link on screen. Local XAMPP is not set up to send mail.
+- With `env` set to `production`, the app sends the link with PHP `mail()`. Set `mail.from_email` to a real mailbox on the hosted domain (the envelope sender is that address). If sending fails, the reset is cancelled and the page asks you to fix the From address or have a system admin set the password.
+
+Reset links expire after one hour. A system admin can still set any user's password directly.
+
+## Putting it on WebhostingPad (or similar cPanel hosting)
+
+1. Upload the project into `public_html`, or into a subfolder such as `public_html/WebMenu82`.
+2. Use PHP 8.2 or newer. In cPanel's MultiPHP INI Editor, set `upload_max_filesize` to `8M` and `post_max_size` to `16M` if the host default is lower. `.user.ini` and `.htaccess` request the same limits.
+3. Create a MySQL database and user in cPanel. The names are usually prefixed, for example `cpaneluser_webmenu`. The host is `localhost`.
+4. Import the schema with phpMyAdmin. Remove the `CREATE DATABASE` and `USE webmenu` lines first, and import into the cPanel database. Importing `schema.sql` as-is deletes existing tables.
+5. Edit `config/app.php` on the server only:
+
+   - `env` => `production`
+   - `db.host` => `localhost`
+   - `db.name`, `db.user`, and `db.pass` => the cPanel database account
+   - `mail.from_email` => a mailbox on that domain, such as `noreply@yourdomain.com`
+   - leave `base_url` empty unless auto-detect picks the wrong folder
+
+6. Make `uploads/` writable by PHP (typically `755`). The app stores dish photos in `uploads/{restaurantId}/` and ads in `uploads/ads/`.
+7. Turn on AutoSSL so the site is served over HTTPS, then print QR codes again. A QR code uses the address of the site where it was generated.
+8. Replace the demo passwords.
+
+`config/`, `includes/`, `sql/`, and `storage/` are blocked from the web. Session files are stored in `storage/sessions`, which is also blocked. Do not leave the local `config/app.php` (empty root password, `env` = `local`) on the public server.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `index.php`, `menu.php` | Public directory and a restaurant menu |
+| `login.php`, `register.php`, `account.php`, `forgot-password.php`, `reset-password.php` | Accounts |
+| `admin/` | Restaurant admin |
+| `system/` | System admin, including ads |
+| `includes/` | Database, auth, uploads, and page layout |
+| `config/app.php` | Environment, database, and mail |
+| `sql/schema.sql` | Fresh database and demo data |
+| `uploads/` | Logos, dish photos, and ad images |
+| `assets/` | CSS, JavaScript, and the favicon |

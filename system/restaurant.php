@@ -1,0 +1,387 @@
+<?php
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/includes/bootstrap.php';
+
+require_role('system_admin');
+
+$id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
+$restaurant = $id > 0 ? find_restaurant($id) : null;
+if ($id > 0 && !$restaurant) {
+    flash('error', 'That restaurant was not found.');
+    redirect(url('/system/restaurants.php'));
+}
+
+$errors = [];
+$adminErrors = [];
+$form = [
+    'name' => (string) ($restaurant['name'] ?? ''),
+    'slug' => (string) ($restaurant['slug'] ?? ''),
+    'tagline' => (string) ($restaurant['tagline'] ?? ''),
+    'description' => (string) ($restaurant['description'] ?? ''),
+    'phone' => (string) ($restaurant['phone'] ?? ''),
+    'public_email' => (string) ($restaurant['public_email'] ?? ''),
+    'address' => (string) ($restaurant['address'] ?? ''),
+    'website' => (string) ($restaurant['website'] ?? ''),
+    'currency_symbol' => (string) ($restaurant['currency_symbol'] ?? '$'),
+    'primary_color' => (string) ($restaurant['primary_color'] ?? '#9a3412'),
+    'show_unavailable' => $restaurant ? (int) $restaurant['show_unavailable'] === 1 : true,
+    'is_published' => $restaurant ? (int) $restaurant['is_published'] === 1 : true,
+    'is_active' => $restaurant ? (int) $restaurant['is_active'] === 1 : true,
+    'owner_name' => '',
+    'owner_email' => '',
+];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
+    $action = post('action');
+
+    if ($action === 'delete' && $restaurant) {
+        db()->prepare('DELETE FROM restaurants WHERE id = ?')->execute([(int) $restaurant['id']]);
+        remove_restaurant_uploads((int) $restaurant['id']);
+        flash('success', 'Restaurant deleted, including its menu and owner accounts.');
+        redirect(url('/system/restaurants.php'));
+    }
+
+    if ($action === 'add_admin' && $restaurant) {
+        $ownerName = trim(strip_tags(post('owner_name')));
+        $ownerEmail = normalize_email(post('owner_email'));
+        $password = (string) ($_POST['owner_password'] ?? '');
+        if ($ownerName === '' || strlen($ownerName) > 120) {
+            $adminErrors['owner_name'] = 'Enter the owner name.';
+        }
+        $emailError = validate_email($ownerEmail);
+        if ($emailError !== null) {
+            $adminErrors['owner_email'] = $emailError;
+        } elseif (email_taken($ownerEmail)) {
+            $adminErrors['owner_email'] = 'That email is already used.';
+        }
+        $passwordError = validate_password($password);
+        if ($passwordError !== null) {
+            $adminErrors['owner_password'] = $passwordError;
+        }
+        if (!$adminErrors) {
+            $stmt = db()->prepare(
+                'INSERT INTO users (restaurant_id, role, name, email, password_hash) VALUES (?, \'restaurant_admin\', ?, ?, ?)'
+            );
+            $stmt->execute([(int) $restaurant['id'], $ownerName, $ownerEmail, password_hash($password, PASSWORD_DEFAULT)]);
+            flash('success', 'Restaurant admin created for ' . $ownerEmail . '. They can change the password after signing in.');
+            redirect(url('/system/restaurant.php?id=' . (int) $restaurant['id']));
+        }
+        $form['owner_name'] = $ownerName;
+        $form['owner_email'] = $ownerEmail;
+    }
+
+    if ($action === 'save') {
+        $form['name'] = trim(strip_tags(post('name')));
+        $form['slug'] = strtolower(trim(post('slug')));
+        $form['tagline'] = trim(strip_tags(post('tagline')));
+        $form['description'] = trim((string) ($_POST['description'] ?? ''));
+        $form['phone'] = trim(strip_tags(post('phone')));
+        $form['public_email'] = normalize_email(post('public_email'));
+        $form['address'] = trim(strip_tags(post('address')));
+        $form['website'] = trim(post('website'));
+        $form['currency_symbol'] = trim(strip_tags(post('currency_symbol')));
+        $form['primary_color'] = strtolower(trim(post('primary_color')));
+        $form['show_unavailable'] = post_bool('show_unavailable');
+        $form['is_published'] = post_bool('is_published');
+        $form['is_active'] = post_bool('is_active');
+        $form['owner_name'] = trim(strip_tags(post('owner_name')));
+        $form['owner_email'] = normalize_email(post('owner_email'));
+        $ownerPassword = (string) ($_POST['owner_password'] ?? '');
+
+        if ($form['slug'] === '') {
+            $form['slug'] = slugify($form['name']);
+        }
+        if ($form['name'] === '' || strlen($form['name']) > 160) {
+            $errors['name'] = 'Enter the restaurant name (160 characters or fewer).';
+        }
+        if (!valid_slug($form['slug'])) {
+            $errors['slug'] = 'Use lowercase letters, numbers, and hyphens only.';
+        } elseif (slug_taken($form['slug'], $restaurant ? (int) $restaurant['id'] : null)) {
+            $errors['slug'] = 'That public link is already used.';
+        }
+        if (strlen($form['tagline']) > 200) {
+            $errors['tagline'] = 'Keep the tagline to 200 characters or fewer.';
+        }
+        if (strlen($form['description']) > 4000) {
+            $errors['description'] = 'Keep the description to 4000 characters or fewer.';
+        }
+        if (strlen($form['phone']) > 40) {
+            $errors['phone'] = 'Keep the phone number to 40 characters or fewer.';
+        }
+        if ($form['public_email'] !== '' && validate_email($form['public_email']) !== null) {
+            $errors['public_email'] = 'Enter a valid public email, or leave it blank.';
+        }
+        if (strlen($form['address']) > 255) {
+            $errors['address'] = 'Keep the address to 255 characters or fewer.';
+        }
+        if ($form['website'] !== '' && safe_website($form['website']) === null) {
+            $errors['website'] = 'Enter a full http:// or https:// address, or leave it blank.';
+        }
+        if ($form['currency_symbol'] === '' || strlen($form['currency_symbol']) > 8) {
+            $errors['currency_symbol'] = 'Enter a symbol such as $ or €.';
+        }
+        if (!valid_hex_color($form['primary_color'])) {
+            $errors['primary_color'] = 'Choose a color.';
+        }
+
+        $wantsOwner = !$restaurant && ($form['owner_name'] !== '' || $form['owner_email'] !== '' || $ownerPassword !== '');
+        if ($wantsOwner) {
+            if ($form['owner_name'] === '' || strlen($form['owner_name']) > 120) {
+                $errors['owner_name'] = 'Enter the owner name.';
+            }
+            $emailError = validate_email($form['owner_email']);
+            if ($emailError !== null) {
+                $errors['owner_email'] = $emailError;
+            } elseif (email_taken($form['owner_email'])) {
+                $errors['owner_email'] = 'That email is already used.';
+            }
+            $passwordError = validate_password($ownerPassword);
+            if ($passwordError !== null) {
+                $errors['owner_password'] = $passwordError;
+            }
+        }
+
+        if (!$errors) {
+            $values = [
+                $form['name'],
+                $form['slug'],
+                $form['tagline'] !== '' ? $form['tagline'] : null,
+                $form['description'] !== '' ? $form['description'] : null,
+                $form['phone'] !== '' ? $form['phone'] : null,
+                $form['public_email'] !== '' ? $form['public_email'] : null,
+                $form['address'] !== '' ? $form['address'] : null,
+                $form['website'] !== '' ? $form['website'] : null,
+                $form['currency_symbol'],
+                $form['primary_color'],
+                $form['show_unavailable'] ? 1 : 0,
+                $form['is_published'] ? 1 : 0,
+                $form['is_active'] ? 1 : 0,
+            ];
+            if ($restaurant) {
+                $stmt = db()->prepare(
+                    'UPDATE restaurants
+                     SET name = ?, slug = ?, tagline = ?, description = ?, phone = ?, public_email = ?, address = ?, website = ?,
+                         currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, is_active = ?
+                     WHERE id = ?'
+                );
+                $values[] = (int) $restaurant['id'];
+                $stmt->execute($values);
+                $savedId = (int) $restaurant['id'];
+            } else {
+                $pdo = db();
+                $pdo->beginTransaction();
+                try {
+                    $stmt = $pdo->prepare(
+                        'INSERT INTO restaurants
+                         (name, slug, tagline, description, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                    );
+                    $stmt->execute($values);
+                    $savedId = (int) $pdo->lastInsertId();
+                    if ($wantsOwner) {
+                        $owner = $pdo->prepare(
+                            'INSERT INTO users (restaurant_id, role, name, email, password_hash) VALUES (?, \'restaurant_admin\', ?, ?, ?)'
+                        );
+                        $owner->execute([$savedId, $form['owner_name'], $form['owner_email'], password_hash($ownerPassword, PASSWORD_DEFAULT)]);
+                    }
+                    $pdo->commit();
+                } catch (Throwable $e) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    throw $e;
+                }
+            }
+
+            try {
+                $uploaded = optional_upload('logo', (string) $savedId);
+                if ($uploaded !== null) {
+                    if ($restaurant && !empty($restaurant['logo_path'])) {
+                        delete_upload((string) $restaurant['logo_path']);
+                    }
+                    db()->prepare('UPDATE restaurants SET logo_path = ? WHERE id = ?')->execute([$uploaded, $savedId]);
+                } elseif ($restaurant && post_bool('remove_logo')) {
+                    delete_upload((string) ($restaurant['logo_path'] ?? ''));
+                    db()->prepare('UPDATE restaurants SET logo_path = NULL WHERE id = ?')->execute([$savedId]);
+                }
+            } catch (RuntimeException $e) {
+                flash('error', $e->getMessage());
+            }
+
+            flash('success', $restaurant ? 'Restaurant saved.' : 'Restaurant created.');
+            redirect(url('/system/restaurant.php?id=' . $savedId));
+        }
+    }
+}
+
+$owners = [];
+if ($restaurant) {
+    $ownerStmt = db()->prepare(
+        "SELECT id, name, email, is_active FROM users WHERE restaurant_id = ? AND role = 'restaurant_admin' ORDER BY name"
+    );
+    $ownerStmt->execute([(int) $restaurant['id']]);
+    $owners = $ownerStmt->fetchAll();
+}
+
+render_header($restaurant ? 'Edit restaurant' : 'Add restaurant', ['active' => 'restaurants']);
+?>
+<div class="page-head">
+  <h1><?= $restaurant ? h((string) $restaurant['name']) : 'Add restaurant' ?></h1>
+  <p>Suspending a restaurant hides it from guests even if the owner has published the menu.</p>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="card stack">
+  <?= csrf_field() ?>
+  <input type="hidden" name="action" value="save">
+  <?php if ($restaurant): ?>
+    <input type="hidden" name="id" value="<?= (int) $restaurant['id'] ?>">
+  <?php endif; ?>
+  <div class="form-grid">
+    <div>
+      <label for="name">Name</label>
+      <input id="name" name="name" required maxlength="160" value="<?= h($form['name']) ?>"<?= invalid_attr($errors, 'name') ?>>
+      <?= field_error($errors, 'name') ?>
+    </div>
+    <div>
+      <label for="slug">Public link</label>
+      <input id="slug" name="slug" maxlength="80" value="<?= h($form['slug']) ?>" placeholder="generated from the name if empty"<?= invalid_attr($errors, 'slug') ?>>
+      <?= field_error($errors, 'slug') ?>
+    </div>
+    <div class="wide">
+      <label for="tagline">Tagline</label>
+      <input id="tagline" name="tagline" maxlength="200" value="<?= h($form['tagline']) ?>">
+    </div>
+    <div class="wide">
+      <label for="description">Description</label>
+      <textarea id="description" name="description" maxlength="4000"><?= h($form['description']) ?></textarea>
+    </div>
+    <div>
+      <label for="phone">Phone</label>
+      <input id="phone" name="phone" maxlength="40" value="<?= h($form['phone']) ?>">
+    </div>
+    <div>
+      <label for="public_email">Public email</label>
+      <input id="public_email" name="public_email" type="email" maxlength="190" value="<?= h($form['public_email']) ?>"<?= invalid_attr($errors, 'public_email') ?>>
+      <?= field_error($errors, 'public_email') ?>
+    </div>
+    <div class="wide">
+      <label for="address">Address</label>
+      <input id="address" name="address" maxlength="255" value="<?= h($form['address']) ?>">
+    </div>
+    <div>
+      <label for="website">Website</label>
+      <input id="website" name="website" type="url" maxlength="255" value="<?= h($form['website']) ?>"<?= invalid_attr($errors, 'website') ?>>
+      <?= field_error($errors, 'website') ?>
+    </div>
+    <div>
+      <label for="currency_symbol">Currency symbol</label>
+      <input id="currency_symbol" name="currency_symbol" maxlength="8" value="<?= h($form['currency_symbol']) ?>"<?= invalid_attr($errors, 'currency_symbol') ?>>
+      <?= field_error($errors, 'currency_symbol') ?>
+    </div>
+    <div>
+      <label for="primary_color">Brand color</label>
+      <input id="primary_color" name="primary_color" type="color" value="<?= h(valid_hex_color($form['primary_color']) ? $form['primary_color'] : '#9a3412') ?>">
+    </div>
+    <div class="checkline">
+      <input id="show_unavailable" name="show_unavailable" type="checkbox" value="1"<?= checked((bool) $form['show_unavailable']) ?>>
+      <label for="show_unavailable">Show unavailable dishes</label>
+    </div>
+    <div class="checkline">
+      <input id="is_published" name="is_published" type="checkbox" value="1"<?= checked((bool) $form['is_published']) ?>>
+      <label for="is_published">Published by the restaurant</label>
+    </div>
+    <div class="checkline">
+      <input id="is_active" name="is_active" type="checkbox" value="1"<?= checked((bool) $form['is_active']) ?>>
+      <label for="is_active">Active on the platform</label>
+    </div>
+    <div class="wide">
+      <label for="logo">Logo</label>
+      <input id="logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+      <?php if ($restaurant && !empty($restaurant['logo_path'])): ?>
+        <div class="logo-row">
+          <img class="media-preview" src="<?= h(upload_url((string) $restaurant['logo_path'])) ?>" alt="">
+          <label class="checkline" for="remove_logo"><input id="remove_logo" name="remove_logo" type="checkbox" value="1"> Remove logo</label>
+        </div>
+      <?php endif; ?>
+    </div>
+  </div>
+  <?php if (!$restaurant): ?>
+    <fieldset>
+      <legend>First restaurant admin</legend>
+      <p class="help">Optional. Leave blank to add the owner later. Tell them the password so they can sign in and change it.</p>
+      <div class="form-grid">
+        <div>
+          <label for="owner_name">Name</label>
+          <input id="owner_name" name="owner_name" maxlength="120" value="<?= h($form['owner_name']) ?>"<?= invalid_attr($errors, 'owner_name') ?>>
+          <?= field_error($errors, 'owner_name') ?>
+        </div>
+        <div>
+          <label for="owner_email">Email</label>
+          <input id="owner_email" name="owner_email" type="email" maxlength="190" value="<?= h($form['owner_email']) ?>"<?= invalid_attr($errors, 'owner_email') ?>>
+          <?= field_error($errors, 'owner_email') ?>
+        </div>
+        <div>
+          <label for="owner_password">Temporary password</label>
+          <input id="owner_password" name="owner_password" type="password" autocomplete="new-password"<?= invalid_attr($errors, 'owner_password') ?>>
+          <?= field_error($errors, 'owner_password') ?>
+        </div>
+      </div>
+    </fieldset>
+  <?php endif; ?>
+  <div class="btn-row">
+    <button class="btn btn-primary" type="submit"><?= $restaurant ? 'Save restaurant' : 'Create restaurant' ?></button>
+    <a class="btn btn-secondary" href="<?= h(url('/system/restaurants.php')) ?>">Back</a>
+  </div>
+</form>
+
+<?php if ($restaurant): ?>
+  <section class="card stack">
+    <h2>Restaurant admins</h2>
+    <?php if ($owners): ?>
+      <ul>
+        <?php foreach ($owners as $owner): ?>
+          <li>
+            <a href="<?= h(url('/system/user.php?id=' . (int) $owner['id'])) ?>"><?= h((string) $owner['name']) ?></a>
+            · <?= h((string) $owner['email']) ?>
+            · <?= (int) $owner['is_active'] === 1 ? 'Active' : 'Disabled' ?>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    <?php else: ?>
+      <p class="help">No owner account yet.</p>
+    <?php endif; ?>
+    <form method="post" class="stack">
+      <?= csrf_field() ?>
+      <input type="hidden" name="action" value="add_admin">
+      <input type="hidden" name="id" value="<?= (int) $restaurant['id'] ?>">
+      <div class="form-grid">
+        <div>
+          <label for="new_owner_name">Name</label>
+          <input id="new_owner_name" name="owner_name" maxlength="120" value="<?= h($adminErrors ? $form['owner_name'] : '') ?>"<?= invalid_attr($adminErrors, 'owner_name') ?>>
+          <?= field_error($adminErrors, 'owner_name') ?>
+        </div>
+        <div>
+          <label for="new_owner_email">Email</label>
+          <input id="new_owner_email" name="owner_email" type="email" maxlength="190" value="<?= h($adminErrors ? $form['owner_email'] : '') ?>"<?= invalid_attr($adminErrors, 'owner_email') ?>>
+          <?= field_error($adminErrors, 'owner_email') ?>
+        </div>
+        <div>
+          <label for="new_owner_password">Temporary password</label>
+          <input id="new_owner_password" name="owner_password" type="password" autocomplete="new-password"<?= invalid_attr($adminErrors, 'owner_password') ?>>
+          <?= field_error($adminErrors, 'owner_password') ?>
+        </div>
+      </div>
+      <button class="btn btn-secondary" type="submit">Add restaurant admin</button>
+    </form>
+  </section>
+
+  <form method="post" onsubmit="return confirm('Delete this restaurant, its menu, and its owner accounts?')">
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="delete">
+    <input type="hidden" name="id" value="<?= (int) $restaurant['id'] ?>">
+    <button class="btn btn-danger" type="submit">Delete restaurant</button>
+  </form>
+<?php endif; ?>
+<?php render_footer(); ?>

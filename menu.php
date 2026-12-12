@@ -1,0 +1,83 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/includes/bootstrap.php';
+
+$slug = strtolower(trim((string) ($_GET['slug'] ?? '')));
+if (!valid_slug($slug)) {
+    abort_page(404, 'Menu not found', 'That restaurant link does not match a menu.');
+}
+
+$restaurant = find_restaurant_by_slug($slug);
+if (!$restaurant) {
+    abort_page(404, 'Menu not found', 'That restaurant link does not match a menu.');
+}
+
+$user = current_user();
+$visible = (int) $restaurant['is_active'] === 1 && (int) $restaurant['is_published'] === 1;
+$canPreview = $user && (
+    $user['role'] === 'system_admin'
+    || ($user['role'] === 'restaurant_admin' && (int) $user['restaurant_id'] === (int) $restaurant['id'])
+);
+if (!$visible && !$canPreview) {
+    abort_page(404, 'Menu not found', 'That menu is not available.');
+}
+
+$sections = menu_sections((int) $restaurant['id'], (int) $restaurant['show_unavailable'] === 1);
+$symbol = (string) ($restaurant['currency_symbol'] ?: '$');
+
+render_header((string) $restaurant['name'], [
+    'variant' => 'menu',
+    'restaurant' => $restaurant,
+    'sections' => $sections,
+    'preview' => !$visible,
+]);
+?>
+<?php if (!$sections): ?>
+  <div class="empty">
+    <h2>The menu is being prepared</h2>
+    <p>Dishes will show up here once the restaurant publishes them.</p>
+  </div>
+<?php endif; ?>
+
+<?php foreach ($sections as $section): ?>
+  <section class="menu-section" id="cat-<?= (int) $section['id'] ?>">
+    <h2><?= h((string) $section['name']) ?></h2>
+    <?php if (!empty($section['description'])): ?>
+      <p class="section-note"><?= h((string) $section['description']) ?></p>
+    <?php endif; ?>
+    <?php foreach ($section['dishes'] as $dish): ?>
+      <?php $available = (int) $dish['is_available'] === 1; ?>
+      <article class="dish<?= $available ? '' : ' is-off' ?>">
+        <div class="dish-media">
+          <?php if (!empty($dish['image_path'])): ?>
+            <img src="<?= h(upload_url((string) $dish['image_path'])) ?>" alt="">
+          <?php else: ?>
+            <span class="dish-fallback" aria-hidden="true"><?= h(initial((string) $dish['name'])) ?></span>
+          <?php endif; ?>
+        </div>
+        <div>
+          <div class="dish-top">
+            <h3><?= h((string) $dish['name']) ?></h3>
+            <span class="leader" aria-hidden="true"></span>
+            <p class="price"><?= h(money($symbol, $dish['price'])) ?></p>
+          </div>
+          <?php if (!empty($dish['description'])): ?>
+            <p class="dish-desc"><?= nl2br(h((string) $dish['description'])) ?></p>
+          <?php endif; ?>
+          <?php if (!$available): ?>
+            <p class="badge badge-off">Unavailable</p>
+          <?php endif; ?>
+        </div>
+      </article>
+    <?php endforeach; ?>
+  </section>
+<?php endforeach; ?>
+
+<?php
+$updated = strtotime((string) $restaurant['updated_at']);
+if ($updated !== false):
+?>
+  <p class="menu-updated">Updated <?= h(date('M j, Y', $updated)) ?></p>
+<?php endif; ?>
+<?php render_footer(); ?>

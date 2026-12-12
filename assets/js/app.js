@@ -1,0 +1,124 @@
+(function () {
+  var toggle = document.querySelector("[data-nav-toggle]");
+  var sidebar = document.querySelector("[data-sidebar]");
+  if (toggle && sidebar) {
+    toggle.addEventListener("click", function () {
+      var open = sidebar.classList.toggle("is-open");
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+
+  var carousel = document.querySelector("[data-carousel]");
+  if (carousel) {
+    var slides = Array.prototype.slice.call(carousel.querySelectorAll("[data-slide]"));
+    var dots = Array.prototype.slice.call(carousel.querySelectorAll("[data-dot]"));
+    var index = 0;
+    var timer = null;
+    var showSlide = function (next) {
+      if (!slides.length) return;
+      index = (next + slides.length) % slides.length;
+      slides.forEach(function (slide, i) {
+        var on = i === index;
+        slide.classList.toggle("is-active", on);
+        slide.hidden = !on;
+      });
+      dots.forEach(function (dot, i) {
+        var on = i === index;
+        dot.classList.toggle("is-active", on);
+        if (on) dot.setAttribute("aria-current", "true");
+        else dot.removeAttribute("aria-current");
+      });
+    };
+    var stop = function () {
+      if (timer) clearInterval(timer);
+      timer = null;
+    };
+    var start = function () {
+      if (slides.length < 2) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      stop();
+      timer = setInterval(function () { showSlide(index + 1); }, 6000);
+    };
+    var prev = carousel.querySelector("[data-carousel-prev]");
+    var next = carousel.querySelector("[data-carousel-next]");
+    if (prev) prev.addEventListener("click", function () { showSlide(index - 1); start(); });
+    if (next) next.addEventListener("click", function () { showSlide(index + 1); start(); });
+    dots.forEach(function (dot, i) {
+      dot.addEventListener("click", function () { showSlide(i); start(); });
+    });
+    carousel.addEventListener("mouseenter", stop);
+    carousel.addEventListener("mouseleave", start);
+    carousel.addEventListener("focusin", stop);
+    carousel.addEventListener("focusout", function (event) {
+      if (!carousel.contains(event.relatedTarget)) start();
+    });
+    showSlide(0);
+    start();
+  }
+
+  var qrEl = document.querySelector("[data-qr]");
+  if (qrEl && window.QRCode) {
+    new QRCode(qrEl, {
+      text: qrEl.getAttribute("data-qr") || "",
+      width: 280,
+      height: 280,
+      colorDark: "#1c1612",
+      colorLight: "#ffffff",
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  }
+
+  document.querySelectorAll("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var target = document.querySelector(btn.getAttribute("data-copy"));
+      if (!target) return;
+      var text = target.value || target.textContent || "";
+      var done = function () {
+        var previous = btn.textContent;
+        btn.textContent = "Copied";
+        setTimeout(function () { btn.textContent = previous; }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(function () {
+          target.focus();
+          target.select();
+        });
+      } else {
+        target.focus();
+        target.select();
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-print]").forEach(function (btn) {
+    btn.addEventListener("click", function () { window.print(); });
+  });
+
+  var download = document.querySelector("[data-download-qr]");
+  if (download) {
+    download.addEventListener("click", function () {
+      var img = document.querySelector("[data-qr] img");
+      var canvas = document.querySelector("[data-qr] canvas");
+      var href = img && img.src ? img.src : (canvas ? canvas.toDataURL("image/png") : "");
+      if (!href) return;
+      var link = document.createElement("a");
+      link.href = href;
+      link.download = download.getAttribute("data-filename") || "menu-qr.png";
+      link.click();
+    });
+  }
+
+  document.querySelectorAll("[data-preview]").forEach(function (input) {
+    input.addEventListener("change", function () {
+      var img = document.querySelector(input.getAttribute("data-preview"));
+      var file = input.files && input.files[0];
+      if (!img || !file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        img.src = reader.result;
+        img.hidden = false;
+      };
+      reader.readAsDataURL(file);
+    });
+  });
+})();

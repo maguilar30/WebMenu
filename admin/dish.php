@@ -1,0 +1,191 @@
+<?php
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/includes/bootstrap.php';
+
+[$user, $restaurant] = require_restaurant_admin();
+$restaurantId = (int) $restaurant['id'];
+$categoryStmt = db()->prepare('SELECT id, name FROM categories WHERE restaurant_id = ? ORDER BY sort_order, id');
+$categoryStmt->execute([$restaurantId]);
+$categories = $categoryStmt->fetchAll();
+
+if (!$categories) {
+    flash('info', 'Add a category before adding dishes.');
+    redirect(url('/admin/categories.php'));
+}
+
+$dish = null;
+$requestedId = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
+if ($requestedId > 0) {
+    $dish = find_dish($requestedId, $restaurantId);
+    if (!$dish) {
+        flash('error', 'That dish is not on this menu.');
+        redirect(url('/admin/dishes.php'));
+    }
+}
+
+$errors = [];
+$form = [
+    'name' => $dish['name'] ?? '',
+    'description' => $dish['description'] ?? '',
+    'price' => $dish ? number_format((float) $dish['price'], 2, '.', '') : '',
+    'category_id' => (string) ($dish['category_id'] ?? ($_GET['category'] ?? $categories[0]['id'])),
+    'is_available' => $dish ? (int) $dish['is_available'] === 1 : true,
+];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
+    $form['name'] = trim(strip_tags(post('name')));
+    $form['description'] = trim((string) ($_POST['description'] ?? ''));
+    $form['price'] = post('price');
+    $form['category_id'] = (string) (int) post('category_id');
+    $form['is_available'] = post_bool('is_available');
+    $price = null;
+
+    if ($form['name'] === '' || strlen($form['name']) > 160) {
+        $errors['name'] = 'Enter a dish name (160 characters or fewer).';
+    }
+    if (strlen($form['description']) > 4000) {
+        $errors['description'] = 'Keep the description to 4000 characters or fewer.';
+    }
+    if ($form['price'] === '') {
+        $errors['price'] = 'Enter a price.';
+    } else {
+        $price = parse_price($form['price']);
+        if ($price === null) {
+            $errors['price'] = 'Enter a price like 12.50.';
+        }
+    }
+    $category = find_category((int) $form['category_id'], $restaurantId);
+    if (!$category) {
+        $errors['category_id'] = 'Choose a category from this restaurant.';
+    }
+
+    $uploaded = null;
+    if (!$errors) {
+        try {
+            $uploaded = optional_upload('image', (string) $restaurantId);
+        } catch (RuntimeException $e) {
+            $errors['image'] = $e->getMessage();
+        }
+    }
+
+    if (!$errors && $category && $price !== null) {
+        $description = $form['description'] !== '' ? $form['description'] : null;
+        $available = $form['is_available'] ? 1 : 0;
+        $imagePath = $dish['image_path'] ?? null;
+        if ($uploaded !== null) {
+            if (is_string($imagePath) && $imagePath !== '') {
+                delete_upload($imagePath);
+            }
+            $imagePath = $uploaded;
+        } elseif (post_bool('remove_image')) {
+            delete_upload(is_string($imagePath) ? $imagePath : null);
+            $imagePath = null;
+        }
+
+        if ($dish) {
+            $sortOrder = (int) $dish['sort_order'];
+            if ((int) $dish['category_id'] !== (int) $category['id']) {
+                $sortOrder = next_sort('dishes', $restaurantId, (int) $category['id']);
+            }
+            $stmt = db()->prepare(
+                'UPDATE dishes
+                 SET category_id = ?, name = ?, description = ?, price = ?, image_path = ?, is_available = ?, sort_order = ?
+                 WHERE id = ? AND restaurant_id = ?'
+            );
+            $stmt->execute([
+                (int) $category['id'],
+                $form['name'],
+                $description,
+                $price,
+                $imagePath,
+                $available,
+                $sortOrder,
+                (int) $dish['id'],
+                $restaurantId,
+            ]);
+            flash('success', 'Dish saved.');
+        } else {
+            $stmt = db()->prepare(
+                'INSERT INTO dishes (restaurant_id, category_id, name, description, price, image_path, is_available, sort_order)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $stmt->execute([
+                $restaurantId,
+                (int) $category['id'],
+                $form['name'],
+                $description,
+                $price,
+                $imagePath,
+                $available,
+                next_sort('dishes', $restaurantId, (int) $category['id']),
+            ]);
+            flash('success', 'Dish added.');
+        }
+        redirect(url('/admin/dishes.php'));
+    }
+}
+
+render_header($dish ? 'Edit dish' : 'Add dish', ['active' => 'dishes']);
+?>
+<div class="page-head">
+  <h1><?= $dish ? 'Edit dish' : 'Add dish' ?></h1>
+  <p>The price is what guests see on the menu.</p>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="card stack">
+  <?= csrf_field() ?>
+  <?php if ($dish): ?>
+    <input type="hidden" name="id" value="<?= (int) $dish['id'] ?>">
+  <?php endif; ?>
+  <div class="form-grid">
+    <div>
+      <label for="name">Dish name</label>
+      <input id="name" name="name" required maxlength="160" value="<?= h((string) $form['name']) ?>"<?= invalid_attr($errors, 'name') ?>>
+      <?= field_error($errors, 'name') ?>
+    </div>
+    <div>
+      <label for="price">Price</label>
+      <input id="price" name="price" inputmode="decimal" required value="<?= h((string) $form['price']) ?>"<?= invalid_attr($errors, 'price') ?>>
+      <?= field_error($errors, 'price') ?>
+    </div>
+    <div>
+      <label for="category_id">Category</label>
+      <select id="category_id" name="category_id"<?= invalid_attr($errors, 'category_id') ?>>
+        <?php foreach ($categories as $category): ?>
+          <option value="<?= (int) $category['id'] ?>"<?= selected((string) $category['id'] === (string) $form['category_id']) ?>><?= h((string) $category['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+      <?= field_error($errors, 'category_id') ?>
+    </div>
+    <div class="checkline">
+      <input id="is_available" name="is_available" type="checkbox" value="1"<?= checked((bool) $form['is_available']) ?>>
+      <label for="is_available">Available to order</label>
+    </div>
+    <div class="wide">
+      <label for="description">Description</label>
+      <textarea id="description" name="description" maxlength="4000"<?= invalid_attr($errors, 'description') ?>><?= h((string) $form['description']) ?></textarea>
+      <?= field_error($errors, 'description') ?>
+    </div>
+    <div class="wide">
+      <label for="image">Photo</label>
+      <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-preview="#image-preview">
+      <p class="help">JPG, PNG, WEBP, or GIF up to 5 MB.</p>
+      <?= field_error($errors, 'image') ?>
+      <?php if ($dish && !empty($dish['image_path'])): ?>
+        <div class="logo-row">
+          <img id="image-preview" class="media-preview" src="<?= h(upload_url((string) $dish['image_path'])) ?>" alt="">
+          <label class="checkline" for="remove_image"><input id="remove_image" name="remove_image" type="checkbox" value="1"> Remove current photo</label>
+        </div>
+      <?php else: ?>
+        <img id="image-preview" class="media-preview" alt="" hidden>
+      <?php endif; ?>
+    </div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-primary" type="submit"><?= $dish ? 'Save dish' : 'Add dish' ?></button>
+    <a class="btn btn-secondary" href="<?= h(url('/admin/dishes.php')) ?>">Cancel</a>
+  </div>
+</form>
+<?php render_footer(); ?>

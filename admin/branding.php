@@ -1,0 +1,215 @@
+<?php
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/includes/bootstrap.php';
+
+[$user, $restaurant] = require_restaurant_admin();
+$restaurantId = (int) $restaurant['id'];
+$errors = [];
+
+$fields = static function (array $source) : array {
+    return [
+        'name' => (string) ($source['name'] ?? ''),
+        'slug' => (string) ($source['slug'] ?? ''),
+        'tagline' => (string) ($source['tagline'] ?? ''),
+        'description' => (string) ($source['description'] ?? ''),
+        'phone' => (string) ($source['phone'] ?? ''),
+        'public_email' => (string) ($source['public_email'] ?? ''),
+        'address' => (string) ($source['address'] ?? ''),
+        'website' => (string) ($source['website'] ?? ''),
+        'currency_symbol' => (string) ($source['currency_symbol'] ?? '$'),
+        'primary_color' => (string) ($source['primary_color'] ?? '#9a3412'),
+        'show_unavailable' => (int) ($source['show_unavailable'] ?? 1) === 1,
+        'is_published' => (int) ($source['is_published'] ?? 1) === 1,
+    ];
+};
+$form = $fields($restaurant);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
+    $form = [
+        'name' => trim(strip_tags(post('name'))),
+        'slug' => strtolower(trim(post('slug'))),
+        'tagline' => trim(strip_tags(post('tagline'))),
+        'description' => trim((string) ($_POST['description'] ?? '')),
+        'phone' => trim(strip_tags(post('phone'))),
+        'public_email' => normalize_email(post('public_email')),
+        'address' => trim(strip_tags(post('address'))),
+        'website' => trim(post('website')),
+        'currency_symbol' => trim(strip_tags(post('currency_symbol'))),
+        'primary_color' => strtolower(trim(post('primary_color'))),
+        'show_unavailable' => post_bool('show_unavailable'),
+        'is_published' => post_bool('is_published'),
+    ];
+    if ($form['slug'] === '') {
+        $form['slug'] = slugify($form['name']);
+    }
+    if ($form['name'] === '' || strlen($form['name']) > 160) {
+        $errors['name'] = 'Enter the restaurant name (160 characters or fewer).';
+    }
+    if (!valid_slug($form['slug'])) {
+        $errors['slug'] = 'Use lowercase letters, numbers, and hyphens only.';
+    } elseif (slug_taken($form['slug'], $restaurantId)) {
+        $errors['slug'] = 'That public link is already used by another restaurant.';
+    }
+    if (strlen($form['tagline']) > 200) {
+        $errors['tagline'] = 'Keep the tagline to 200 characters or fewer.';
+    }
+    if (strlen($form['description']) > 4000) {
+        $errors['description'] = 'Keep the description to 4000 characters or fewer.';
+    }
+    if (strlen($form['phone']) > 40) {
+        $errors['phone'] = 'Keep the phone number to 40 characters or fewer.';
+    }
+    if ($form['public_email'] !== '' && validate_email($form['public_email']) !== null) {
+        $errors['public_email'] = 'Enter a valid public email, or leave it blank.';
+    }
+    if (strlen($form['address']) > 255) {
+        $errors['address'] = 'Keep the address to 255 characters or fewer.';
+    }
+    if ($form['website'] !== '' && safe_website($form['website']) === null) {
+        $errors['website'] = 'Enter a full http:// or https:// address, or leave it blank.';
+    }
+    if ($form['currency_symbol'] === '' || strlen($form['currency_symbol']) > 8) {
+        $errors['currency_symbol'] = 'Enter a symbol such as $ or €.';
+    }
+    if (!valid_hex_color($form['primary_color'])) {
+        $errors['primary_color'] = 'Choose a color.';
+    }
+
+    $uploaded = null;
+    if (!$errors) {
+        try {
+            $uploaded = optional_upload('logo', (string) $restaurantId);
+        } catch (RuntimeException $e) {
+            $errors['logo'] = $e->getMessage();
+        }
+    }
+
+    if (!$errors) {
+        $logo = $restaurant['logo_path'] ?? null;
+        $slugChanged = $form['slug'] !== (string) $restaurant['slug'];
+        if ($uploaded !== null) {
+            delete_upload(is_string($logo) ? $logo : null);
+            $logo = $uploaded;
+        } elseif (post_bool('remove_logo')) {
+            delete_upload(is_string($logo) ? $logo : null);
+            $logo = null;
+        }
+        $stmt = db()->prepare(
+            'UPDATE restaurants
+             SET name = ?, slug = ?, tagline = ?, description = ?, phone = ?, public_email = ?, address = ?, website = ?,
+                 currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, logo_path = ?
+             WHERE id = ?'
+        );
+        $stmt->execute([
+            $form['name'],
+            $form['slug'],
+            $form['tagline'] !== '' ? $form['tagline'] : null,
+            $form['description'] !== '' ? $form['description'] : null,
+            $form['phone'] !== '' ? $form['phone'] : null,
+            $form['public_email'] !== '' ? $form['public_email'] : null,
+            $form['address'] !== '' ? $form['address'] : null,
+            $form['website'] !== '' ? $form['website'] : null,
+            $form['currency_symbol'],
+            $form['primary_color'],
+            $form['show_unavailable'] ? 1 : 0,
+            $form['is_published'] ? 1 : 0,
+            $logo,
+            $restaurantId,
+        ]);
+        current_user(true);
+        flash('success', $slugChanged
+            ? 'Branding saved. The public link changed, so print a new QR code.'
+            : 'Branding saved.');
+        redirect(url('/admin/branding.php'));
+    }
+}
+
+render_header('Branding', ['active' => 'branding']);
+?>
+<div class="page-head">
+  <h1>Branding</h1>
+  <p>This is what guests see at the top of the menu, plus the link printed on the QR card.</p>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="card stack">
+  <?= csrf_field() ?>
+  <div class="form-grid">
+    <div>
+      <label for="name">Restaurant name</label>
+      <input id="name" name="name" required maxlength="160" value="<?= h($form['name']) ?>"<?= invalid_attr($errors, 'name') ?>>
+      <?= field_error($errors, 'name') ?>
+    </div>
+    <div>
+      <label for="slug">Public link</label>
+      <input id="slug" name="slug" required maxlength="80" value="<?= h($form['slug']) ?>"<?= invalid_attr($errors, 'slug') ?>>
+      <p class="help"><?= h(absolute_url(menu_path($form['slug'] !== '' ? $form['slug'] : 'your-restaurant'))) ?></p>
+      <?= field_error($errors, 'slug') ?>
+    </div>
+    <div class="wide">
+      <label for="tagline">Tagline</label>
+      <input id="tagline" name="tagline" maxlength="200" value="<?= h($form['tagline']) ?>"<?= invalid_attr($errors, 'tagline') ?>>
+      <?= field_error($errors, 'tagline') ?>
+    </div>
+    <div class="wide">
+      <label for="description">Description</label>
+      <textarea id="description" name="description" maxlength="4000"><?= h($form['description']) ?></textarea>
+      <?= field_error($errors, 'description') ?>
+    </div>
+    <div>
+      <label for="phone">Phone</label>
+      <input id="phone" name="phone" maxlength="40" value="<?= h($form['phone']) ?>"<?= invalid_attr($errors, 'phone') ?>>
+      <?= field_error($errors, 'phone') ?>
+    </div>
+    <div>
+      <label for="public_email">Public email</label>
+      <input id="public_email" name="public_email" type="email" maxlength="190" value="<?= h($form['public_email']) ?>"<?= invalid_attr($errors, 'public_email') ?>>
+      <?= field_error($errors, 'public_email') ?>
+    </div>
+    <div class="wide">
+      <label for="address">Address</label>
+      <input id="address" name="address" maxlength="255" value="<?= h($form['address']) ?>"<?= invalid_attr($errors, 'address') ?>>
+      <?= field_error($errors, 'address') ?>
+    </div>
+    <div>
+      <label for="website">Website</label>
+      <input id="website" name="website" type="url" maxlength="255" placeholder="https://" value="<?= h($form['website']) ?>"<?= invalid_attr($errors, 'website') ?>>
+      <?= field_error($errors, 'website') ?>
+    </div>
+    <div>
+      <label for="currency_symbol">Currency symbol</label>
+      <input id="currency_symbol" name="currency_symbol" maxlength="8" value="<?= h($form['currency_symbol']) ?>"<?= invalid_attr($errors, 'currency_symbol') ?>>
+      <?= field_error($errors, 'currency_symbol') ?>
+    </div>
+    <div>
+      <label for="primary_color">Brand color</label>
+      <input id="primary_color" name="primary_color" type="color" value="<?= h(valid_hex_color($form['primary_color']) ? $form['primary_color'] : '#9a3412') ?>">
+      <?= field_error($errors, 'primary_color') ?>
+    </div>
+    <div class="checkline">
+      <input id="show_unavailable" name="show_unavailable" type="checkbox" value="1"<?= checked($form['show_unavailable']) ?>>
+      <label for="show_unavailable">Show unavailable dishes, marked as unavailable</label>
+    </div>
+    <div class="checkline">
+      <input id="is_published" name="is_published" type="checkbox" value="1"<?= checked($form['is_published']) ?>>
+      <label for="is_published">Publish this menu for guests</label>
+    </div>
+    <div class="wide">
+      <label for="logo">Logo</label>
+      <input id="logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-preview="#logo-preview">
+      <p class="help">Square images look best. JPG, PNG, WEBP, or GIF up to 5 MB.</p>
+      <?= field_error($errors, 'logo') ?>
+      <?php if (!empty($restaurant['logo_path']) && $restaurant['logo_path'] === ($form ? ($restaurant['logo_path']) : null)): ?>
+        <div class="logo-row">
+          <img id="logo-preview" class="media-preview" src="<?= h(upload_url((string) $restaurant['logo_path'])) ?>" alt="">
+          <label class="checkline" for="remove_logo"><input id="remove_logo" name="remove_logo" type="checkbox" value="1"> Remove logo</label>
+        </div>
+      <?php else: ?>
+        <img id="logo-preview" class="media-preview" alt="" hidden>
+      <?php endif; ?>
+    </div>
+  </div>
+  <button class="btn btn-primary" type="submit">Save branding</button>
+</form>
+<?php render_footer(); ?>

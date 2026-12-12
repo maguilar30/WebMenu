@@ -1,0 +1,184 @@
+-- WebMenu schema and local demo data.
+-- Re-importing this file drops the webmenu tables and loads the demo again.
+
+CREATE DATABASE IF NOT EXISTS webmenu CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE webmenu;
+
+SET NAMES utf8mb4;
+
+DROP TABLE IF EXISTS advertisements;
+DROP TABLE IF EXISTS login_attempts;
+DROP TABLE IF EXISTS password_resets;
+DROP TABLE IF EXISTS dishes;
+DROP TABLE IF EXISTS categories;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS restaurants;
+
+CREATE TABLE restaurants (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(160) NOT NULL,
+  slug VARCHAR(80) NOT NULL,
+  tagline VARCHAR(200) NULL,
+  description TEXT NULL,
+  logo_path VARCHAR(255) NULL,
+  phone VARCHAR(40) NULL,
+  public_email VARCHAR(190) NULL,
+  address VARCHAR(255) NULL,
+  website VARCHAR(255) NULL,
+  currency_symbol VARCHAR(8) NOT NULL DEFAULT '$',
+  primary_color CHAR(7) NOT NULL DEFAULT '#9a3412',
+  show_unavailable TINYINT(1) NOT NULL DEFAULT 1,
+  is_published TINYINT(1) NOT NULL DEFAULT 1,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_restaurants_slug (slug)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE users (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  restaurant_id INT UNSIGNED NULL,
+  role ENUM('system_admin', 'restaurant_admin', 'user') NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(190) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_users_email (email),
+  KEY idx_users_restaurant (restaurant_id),
+  KEY idx_users_role (role),
+  CONSTRAINT fk_users_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
+  CONSTRAINT chk_user_role CHECK (
+    (role = 'system_admin' AND restaurant_id IS NULL)
+    OR (role = 'restaurant_admin' AND restaurant_id IS NOT NULL)
+    OR (role = 'user' AND restaurant_id IS NULL)
+  )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE password_resets (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_reset_token (token_hash),
+  KEY idx_reset_user (user_id),
+  CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE login_attempts (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  email VARCHAR(190) NOT NULL,
+  ip_address VARCHAR(45) NOT NULL,
+  attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_login_email_time (email, attempted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE categories (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  restaurant_id INT UNSIGNED NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  description VARCHAR(255) NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_categories_restaurant (restaurant_id, sort_order),
+  CONSTRAINT fk_categories_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE dishes (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  restaurant_id INT UNSIGNED NOT NULL,
+  category_id INT UNSIGNED NOT NULL,
+  name VARCHAR(160) NOT NULL,
+  description TEXT NULL,
+  price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  image_path VARCHAR(255) NULL,
+  is_available TINYINT(1) NOT NULL DEFAULT 1,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_dishes_restaurant (restaurant_id, category_id, sort_order),
+  CONSTRAINT fk_dishes_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
+  CONSTRAINT fk_dishes_category FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE,
+  CONSTRAINT chk_dish_price CHECK (price >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO restaurants
+  (name, slug, tagline, description, phone, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active)
+VALUES
+  ('Harbor & Rye', 'harbor-and-rye', 'Wood fire, cold sea, warm bread',
+   'A neighborhood dining room for grilled fish, oysters, and long dinners.',
+   '(415) 555-0148', '18 Wharf Lane, San Francisco', 'https://example.com',
+   '$', '#1f4e5f', 1, 1, 1);
+SET @harbor := LAST_INSERT_ID();
+
+INSERT INTO restaurants
+  (name, slug, tagline, description, phone, address, currency_symbol, primary_color, show_unavailable, is_published, is_active)
+VALUES
+  ('Mesa Verde', 'mesa-verde', 'Fire, herbs, and late lunches',
+   'Wood-grilled plates, salsas, and aguas frescas from a small open kitchen.',
+   '(505) 555-0194', '42 Canyon Road, Santa Fe',
+   '$', '#7a3b24', 1, 1, 1);
+SET @mesa := LAST_INSERT_ID();
+
+INSERT INTO users (restaurant_id, role, name, email, password_hash) VALUES
+  (NULL, 'system_admin', 'System Admin', 'admin@webmenu.test', '$2y$10$LoUfFDZl.f0B0DbGgrAdXO8mJJUJKsdzHxLw19xNFtehow.wGF34e'),
+  (@harbor, 'restaurant_admin', 'Harbor Owner', 'owner@harbor.test', '$2y$10$HYwUcIPnAgPoZ6ZKPL893exTjeK73sIGO09K7aF50XLrRreBtBPpa'),
+  (@mesa, 'restaurant_admin', 'Mesa Owner', 'owner@mesa.test', '$2y$10$EIHohjRxCITEBePRBckt3eBtV0X3c/aAclbPtqgBfiKAQCIYBHW0i'),
+  (NULL, 'user', 'Sample Member', 'member@webmenu.test', '$2y$10$3imUWAkmum6P79N39xdOI.Pp7qdALNDsf.sOmkiaDzqlPHqDySGxS');
+
+INSERT INTO categories (restaurant_id, name, description, sort_order) VALUES
+  (@harbor, 'Starters', 'Small plates while the fire gets going', 1);
+SET @h_starters := LAST_INSERT_ID();
+INSERT INTO categories (restaurant_id, name, description, sort_order) VALUES
+  (@harbor, 'From the fire', NULL, 2);
+SET @h_fire := LAST_INSERT_ID();
+INSERT INTO categories (restaurant_id, name, description, sort_order) VALUES
+  (@harbor, 'Mains', NULL, 3);
+SET @h_mains := LAST_INSERT_ID();
+INSERT INTO categories (restaurant_id, name, description, sort_order) VALUES
+  (@harbor, 'Dessert', NULL, 4);
+SET @h_dessert := LAST_INSERT_ID();
+
+INSERT INTO dishes (restaurant_id, category_id, name, description, price, is_available, sort_order) VALUES
+  (@harbor, @h_starters, 'Oysters, chili and lime', 'Half dozen, served on ice.', 18.00, 1, 1),
+  (@harbor, @h_starters, 'Rye sourdough and cultured butter', 'Baked this morning.', 8.00, 1, 2),
+  (@harbor, @h_fire, 'Charred broccoli, almond, lemon', 'With chili oil.', 14.00, 1, 1),
+  (@harbor, @h_fire, 'Clams, white wine, herbs', 'Grilled in the shell.', 22.00, 0, 2),
+  (@harbor, @h_mains, 'Market fish, brown butter, capers', 'The catch changes daily.', 32.00, 1, 1),
+  (@harbor, @h_mains, 'Dry-aged steak and pepper sauce', 'Served with greens.', 44.00, 1, 2),
+  (@harbor, @h_dessert, 'Olive oil cake and citrus', 'Warm, with creme fraiche.', 11.00, 1, 1);
+
+INSERT INTO categories (restaurant_id, name, description, sort_order) VALUES
+  (@mesa, 'Antojitos', 'To share at the start', 1);
+SET @m_anto := LAST_INSERT_ID();
+INSERT INTO categories (restaurant_id, name, description, sort_order) VALUES
+  (@mesa, 'Plates', NULL, 2);
+SET @m_plates := LAST_INSERT_ID();
+INSERT INTO categories (restaurant_id, name, description, sort_order) VALUES
+  (@mesa, 'Coolers', NULL, 3);
+SET @m_drinks := LAST_INSERT_ID();
+
+INSERT INTO dishes (restaurant_id, category_id, name, description, price, is_available, sort_order) VALUES
+  (@mesa, @m_anto, 'Guacamole, sesame, radish', 'With warm tortillas.', 12.00, 1, 1),
+  (@mesa, @m_anto, 'Queso fundido', 'Roasted chile and mushrooms.', 13.00, 0, 2),
+  (@mesa, @m_plates, 'Carne asada and salsa verde', 'Grilled over wood.', 24.00, 1, 1),
+  (@mesa, @m_plates, 'Mushroom tlayuda', 'Black beans, cabbage, and herbs.', 19.00, 1, 2),
+  (@mesa, @m_drinks, 'Hibiscus cooler', 'Lime and a pinch of salt.', 5.00, 1, 1);
+
+CREATE TABLE advertisements (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(160) NOT NULL,
+  description TEXT NULL,
+  price DECIMAL(10,2) NULL,
+  image_path VARCHAR(255) NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_ads_active (is_active, sort_order),
+  CONSTRAINT chk_ad_price CHECK (price IS NULL OR price >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

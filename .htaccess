@@ -1,0 +1,12 @@
+Options -Indexes
+
+<IfModule php_module>
+  php_value upload_max_filesize 8M
+  php_value post_max_size 16M
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(config|includes|sql|storage)(/|$) - [F,L]
+  RewriteRule ^m/([a-z0-9-]+)/?$ menu.php?slug=$1 [L,QSA,NC]
+</IfModule>
