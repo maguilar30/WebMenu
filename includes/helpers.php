@@ -430,6 +430,7 @@ function i18n_message_key(string $message): ?string
         'Enter a full http:// or https:// address, or leave it blank.' => 'err.website',
         'Enter a symbol such as $ or €.' => 'err.currency',
         'Choose a color.' => 'err.color',
+        'Choose Free, Basic, Advanced, or Premium.' => 'err.plan',
         'Enter the owner name.' => 'err.ownerName',
         'That email is already used.' => 'err.emailUsedShort',
         'Enter a name (120 characters or fewer).' => 'err.userName',
@@ -502,6 +503,17 @@ function home_for(array $user): string
         'restaurant_admin' => url('/admin/index.php'),
         default => url('/index.php'),
     };
+}
+
+function restaurant_plans(): array
+{
+    return ['free', 'basic', 'advanced', 'premium'];
+}
+
+function restaurant_plan(?string $plan): string
+{
+    $plan = strtolower(trim((string) $plan));
+    return in_array($plan, restaurant_plans(), true) ? $plan : 'free';
 }
 
 function checked(bool $on): string

@@ -32,6 +32,7 @@ CREATE TABLE restaurants (
   show_unavailable TINYINT(1) NOT NULL DEFAULT 1,
   is_published TINYINT(1) NOT NULL DEFAULT 1,
   is_active TINYINT(1) NOT NULL DEFAULT 1,
+  plan ENUM('free', 'basic', 'advanced', 'premium') NOT NULL DEFAULT 'free',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_restaurants_slug (slug)

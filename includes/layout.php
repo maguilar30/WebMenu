@@ -109,6 +109,8 @@ function render_header(string $title, array $options = []): void
         }
         echo lang_switch_html();
         echo '<p class="topbar-user">' . h((string) $user['name']) . '</p>';
+        echo '<form method="post" action="' . h(url('/logout.php')) . '">' . csrf_field();
+        echo '<button class="btn btn-small btn-secondary" type="submit" data-i18n="nav.logout">Log out</button></form>';
         echo '</div>';
     } else {
         echo '<header class="public-bar"><div class="public-bar-inner">';
@@ -168,8 +170,6 @@ function render_sidebar(array $user, string $active): void
         echo '<a class="nav-link" href="' . h(url('/index.php')) . '" data-i18n="nav.directory">Public directory</a>';
     }
     echo '</nav>';
-    echo '<form class="sidebar-foot" method="post" action="' . h(url('/logout.php')) . '">' . csrf_field();
-    echo '<button class="nav-link nav-button" type="submit" data-i18n="nav.logout">Log out</button></form>';
     echo '</aside>';
 }
 

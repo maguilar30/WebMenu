@@ -30,6 +30,7 @@ $form = [
     'show_unavailable' => $restaurant ? (int) $restaurant['show_unavailable'] === 1 : true,
     'is_published' => $restaurant ? (int) $restaurant['is_published'] === 1 : true,
     'is_active' => $restaurant ? (int) $restaurant['is_active'] === 1 : true,
+    'plan' => restaurant_plan(isset($restaurant['plan']) ? (string) $restaurant['plan'] : 'free'),
     'owner_name' => '',
     'owner_email' => '',
 ];
@@ -90,6 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $form['show_unavailable'] = post_bool('show_unavailable');
         $form['is_published'] = post_bool('is_published');
         $form['is_active'] = post_bool('is_active');
+        $form['plan'] = strtolower(trim(post('plan')));
         $form['owner_name'] = trim(strip_tags(post('owner_name')));
         $form['owner_email'] = normalize_email(post('owner_email'));
         $ownerPassword = (string) ($_POST['owner_password'] ?? '');
@@ -135,6 +137,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!valid_hex_color($form['primary_color'])) {
             $errors['primary_color'] = 'Choose a color.';
         }
+        if (!in_array($form['plan'], restaurant_plans(), true)) {
+            $errors['plan'] = 'Choose Free, Basic, Advanced, or Premium.';
+        }
 
         $wantsOwner = !$restaurant && ($form['owner_name'] !== '' || $form['owner_email'] !== '' || $ownerPassword !== '');
         if ($wantsOwner) {
@@ -170,12 +175,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $form['show_unavailable'] ? 1 : 0,
                 $form['is_published'] ? 1 : 0,
                 $form['is_active'] ? 1 : 0,
+                $form['plan'],
             ];
             if ($restaurant) {
                 $stmt = db()->prepare(
                     'UPDATE restaurants
                      SET name = ?, slug = ?, tagline = ?, tagline_es = ?, description = ?, description_es = ?, phone = ?, public_email = ?, address = ?, website = ?,
-                         currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, is_active = ?
+                         currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, is_active = ?, plan = ?
                      WHERE id = ?'
                 );
                 $values[] = (int) $restaurant['id'];
@@ -187,8 +193,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     $stmt = $pdo->prepare(
                         'INSERT INTO restaurants
-                         (name, slug, tagline, tagline_es, description, description_es, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                         (name, slug, tagline, tagline_es, description, description_es, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active, plan)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                     );
                     $stmt->execute($values);
                     $savedId = (int) $pdo->lastInsertId();
@@ -319,6 +325,16 @@ render_header($restaurant ? 'Edit restaurant' : 'Add restaurant', ['active' => '
     <div>
       <label for="primary_color" data-i18n="brand.color">Brand color</label>
       <input id="primary_color" name="primary_color" type="color" value="<?= h(valid_hex_color($form['primary_color']) ? $form['primary_color'] : '#9a3412') ?>">
+    </div>
+    <div class="wide">
+      <label for="plan" data-i18n="restaurants.category">Category</label>
+      <select id="plan" name="plan"<?= invalid_attr($errors, 'plan') ?>>
+        <?php foreach (restaurant_plans() as $plan): ?>
+          <option value="<?= h($plan) ?>" data-i18n="plan.<?= h($plan) ?>"<?= selected($form['plan'] === $plan) ?>><?= h(ucfirst($plan)) ?></option>
+        <?php endforeach; ?>
+      </select>
+      <p class="help" data-i18n="restaurant.categoryHelp">Every category includes the current features. Limits can be added to a category later.</p>
+      <?= field_error($errors, 'plan') ?>
     </div>
     <div class="checkline">
       <input id="show_unavailable" name="show_unavailable" type="checkbox" value="1"<?= checked((bool) $form['show_unavailable']) ?>>

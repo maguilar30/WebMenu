@@ -25,6 +25,7 @@ render_header('Restaurants', ['active' => 'restaurants', 'i18n' => 'nav.restaura
     <thead>
       <tr>
         <th data-i18n="restaurants.restaurant">Restaurant</th>
+        <th data-i18n="restaurants.category">Category</th>
         <th data-i18n="restaurants.owners">Owners</th>
         <th data-i18n="restaurants.dishes">Dishes</th>
         <th data-i18n="restaurants.status">Status</th>
@@ -38,6 +39,7 @@ render_header('Restaurants', ['active' => 'restaurants', 'i18n' => 'nav.restaura
             <strong><?= h((string) $restaurant['name']) ?></strong>
             <p class="meta"><?= h((string) $restaurant['slug']) ?></p>
           </td>
+          <td><?php $plan = restaurant_plan(isset($restaurant['plan']) ? (string) $restaurant['plan'] : null); ?><span class="badge" data-i18n="plan.<?= h($plan) ?>"><?= h(ucfirst($plan)) ?></span></td>
           <td><?= (int) $restaurant['owners'] ?></td>
           <td><?= (int) $restaurant['dish_count'] ?></td>
           <td>

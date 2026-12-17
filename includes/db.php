@@ -48,6 +48,7 @@ function ensure_installed(): void
     ensure_category_translations();
     ensure_dish_translations();
     ensure_restaurant_translations();
+    ensure_restaurant_plans();
 }
 
 function ensure_category_translations(): void
@@ -80,5 +81,13 @@ function ensure_restaurant_translations(): void
     }
     if (!in_array('description_es', $columns, true)) {
         db()->exec('ALTER TABLE restaurants ADD COLUMN description_es TEXT NULL AFTER description');
+    }
+}
+
+function ensure_restaurant_plans(): void
+{
+    $columns = db()->query('SHOW COLUMNS FROM restaurants')->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('plan', $columns, true)) {
+        db()->exec("ALTER TABLE restaurants ADD COLUMN plan ENUM('free','basic','advanced','premium') NOT NULL DEFAULT 'free' AFTER is_active");
     }
 }

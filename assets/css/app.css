@@ -123,7 +123,7 @@ p { margin: 0; }
 .brand-mark { display: inline-flex; color: var(--espresso); }
 .brand-light .brand-mark { color: #f6f1ea; }
 
-.linkish, .nav-button {
+.linkish {
   background: none;
   border: 0;
   color: inherit;
@@ -156,11 +156,10 @@ p { margin: 0; }
 }
 .nav-link:hover, .nav-link.is-active { background: rgba(255, 253, 249, 0.08); }
 .nav-link.is-active { box-shadow: inset 3px 0 0 var(--accent); }
-.nav-button { width: 100%; text-align: left; }
-.sidebar-foot { margin-top: auto; padding-top: 1rem; }
 .main-col { min-width: 0; }
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
   min-height: 4.2rem;
@@ -170,6 +169,7 @@ p { margin: 0; }
 }
 .topbar-title { margin-right: auto; font-weight: 600; }
 .topbar-user { color: var(--muted); font-size: 0.92rem; }
+.topbar form { margin: 0; }
 .nav-toggle {
   display: none;
   border: 1px solid var(--line);
