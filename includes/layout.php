@@ -100,7 +100,7 @@ function render_header(string $title, array $options = []): void
     echo '<!DOCTYPE html><html lang="en"><head>';
     echo '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title' . $titleAttr . $suffixAttr . '>' . h($documentTitle) . '</title>';
-    echo '<link rel="icon" href="' . h(asset('assets/favicon.svg')) . '" type="image/svg+xml">';
+    echo '<link rel="icon" href="' . h(asset('favicon.ico')) . '">';
     echo '<link rel="preconnect" href="https://fonts.googleapis.com">';
     echo '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>';
     echo '<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,650&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">';

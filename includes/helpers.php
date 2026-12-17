@@ -11,6 +11,7 @@ function fail_setup(string $message): never
     http_response_code(500);
     $body = h($message);
     echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
+    echo '<link rel="icon" href="' . h(asset('favicon.ico')) . '">';
     echo '<title data-i18n="setup.title">WebMenu setup</title></head>';
     echo '<body style="font-family:Segoe UI,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;line-height:1.5">';
     echo '<div style="display:flex;justify-content:flex-end;margin-bottom:1rem">' . lang_switch_html() . '</div>';
