@@ -18,7 +18,9 @@ $form = [
     'name' => (string) ($restaurant['name'] ?? ''),
     'slug' => (string) ($restaurant['slug'] ?? ''),
     'tagline' => (string) ($restaurant['tagline'] ?? ''),
+    'tagline_es' => (string) ($restaurant['tagline_es'] ?? ''),
     'description' => (string) ($restaurant['description'] ?? ''),
+    'description_es' => (string) ($restaurant['description_es'] ?? ''),
     'phone' => (string) ($restaurant['phone'] ?? ''),
     'public_email' => (string) ($restaurant['public_email'] ?? ''),
     'address' => (string) ($restaurant['address'] ?? ''),
@@ -76,7 +78,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $form['name'] = trim(strip_tags(post('name')));
         $form['slug'] = strtolower(trim(post('slug')));
         $form['tagline'] = trim(strip_tags(post('tagline')));
+        $form['tagline_es'] = trim(strip_tags(post('tagline_es')));
         $form['description'] = trim((string) ($_POST['description'] ?? ''));
+        $form['description_es'] = trim((string) ($_POST['description_es'] ?? ''));
         $form['phone'] = trim(strip_tags(post('phone')));
         $form['public_email'] = normalize_email(post('public_email'));
         $form['address'] = trim(strip_tags(post('address')));
@@ -104,8 +108,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (strlen($form['tagline']) > 200) {
             $errors['tagline'] = 'Keep the tagline to 200 characters or fewer.';
         }
+        if (strlen($form['tagline_es']) > 200) {
+            $errors['tagline_es'] = 'Keep the Spanish tagline to 200 characters or fewer.';
+        }
         if (strlen($form['description']) > 4000) {
             $errors['description'] = 'Keep the description to 4000 characters or fewer.';
+        }
+        if (strlen($form['description_es']) > 4000) {
+            $errors['description_es'] = 'Keep the Spanish description to 4000 characters or fewer.';
         }
         if (strlen($form['phone']) > 40) {
             $errors['phone'] = 'Keep the phone number to 40 characters or fewer.';
@@ -148,7 +158,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $form['name'],
                 $form['slug'],
                 $form['tagline'] !== '' ? $form['tagline'] : null,
+                $form['tagline_es'] !== '' ? $form['tagline_es'] : null,
                 $form['description'] !== '' ? $form['description'] : null,
+                $form['description_es'] !== '' ? $form['description_es'] : null,
                 $form['phone'] !== '' ? $form['phone'] : null,
                 $form['public_email'] !== '' ? $form['public_email'] : null,
                 $form['address'] !== '' ? $form['address'] : null,
@@ -162,7 +174,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($restaurant) {
                 $stmt = db()->prepare(
                     'UPDATE restaurants
-                     SET name = ?, slug = ?, tagline = ?, description = ?, phone = ?, public_email = ?, address = ?, website = ?,
+                     SET name = ?, slug = ?, tagline = ?, tagline_es = ?, description = ?, description_es = ?, phone = ?, public_email = ?, address = ?, website = ?,
                          currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, is_active = ?
                      WHERE id = ?'
                 );
@@ -175,8 +187,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     $stmt = $pdo->prepare(
                         'INSERT INTO restaurants
-                         (name, slug, tagline, description, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                         (name, slug, tagline, tagline_es, description, description_es, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                     );
                     $stmt->execute($values);
                     $savedId = (int) $pdo->lastInsertId();
@@ -249,13 +261,37 @@ render_header($restaurant ? 'Edit restaurant' : 'Add restaurant', ['active' => '
       <input id="slug" name="slug" maxlength="80" value="<?= h($form['slug']) ?>" data-i18n-placeholder="restaurant.slugPlaceholder" placeholder="generated from the name if empty"<?= invalid_attr($errors, 'slug') ?>>
       <?= field_error($errors, 'slug') ?>
     </div>
-    <div class="wide">
-      <label for="tagline" data-i18n="brand.tagline">Tagline</label>
-      <input id="tagline" name="tagline" maxlength="200" value="<?= h($form['tagline']) ?>">
-    </div>
-    <div class="wide">
-      <label for="description" data-i18n="brand.description">Description</label>
-      <textarea id="description" name="description" maxlength="4000"><?= h($form['description']) ?></textarea>
+    <?php $openEs = !isset($errors['tagline']) && !isset($errors['description']) && (isset($errors['tagline_es']) || isset($errors['description_es'])); ?>
+    <div class="wide lang-tabs" data-lang-tabs>
+      <div class="lang-tablist" role="tablist" data-i18n-aria="brand.langTabs" aria-label="Branding language">
+        <button type="button" class="lang-tab<?= $openEs ? '' : ' is-active' ?>" role="tab" id="brand-tab-en" aria-selected="<?= $openEs ? 'false' : 'true' ?>" aria-controls="brand-panel-en"<?= $openEs ? ' tabindex="-1"' : '' ?> data-i18n="categories.tabEn">English</button>
+        <button type="button" class="lang-tab<?= $openEs ? ' is-active' : '' ?>" role="tab" id="brand-tab-es" aria-selected="<?= $openEs ? 'true' : 'false' ?>" aria-controls="brand-panel-es"<?= $openEs ? '' : ' tabindex="-1"' ?> data-i18n="categories.tabEs">Spanish</button>
+      </div>
+      <div class="lang-panel" role="tabpanel" id="brand-panel-en" aria-labelledby="brand-tab-en"<?= $openEs ? ' hidden' : '' ?>>
+        <div>
+          <label for="tagline" data-i18n="brand.tagline">Tagline</label>
+          <input id="tagline" name="tagline" maxlength="200" value="<?= h($form['tagline']) ?>"<?= invalid_attr($errors, 'tagline') ?>>
+          <?= field_error($errors, 'tagline') ?>
+        </div>
+        <div>
+          <label for="description" data-i18n="brand.description">Description</label>
+          <textarea id="description" name="description" maxlength="4000"<?= invalid_attr($errors, 'description') ?>><?= h($form['description']) ?></textarea>
+          <?= field_error($errors, 'description') ?>
+        </div>
+      </div>
+      <div class="lang-panel" role="tabpanel" id="brand-panel-es" aria-labelledby="brand-tab-es"<?= $openEs ? '' : ' hidden' ?>>
+        <div>
+          <label for="tagline_es" data-i18n="brand.tagline">Tagline</label>
+          <input id="tagline_es" name="tagline_es" maxlength="200" value="<?= h($form['tagline_es']) ?>"<?= invalid_attr($errors, 'tagline_es') ?>>
+          <?= field_error($errors, 'tagline_es') ?>
+        </div>
+        <div>
+          <label for="description_es" data-i18n="brand.description">Description</label>
+          <textarea id="description_es" name="description_es" maxlength="4000"<?= invalid_attr($errors, 'description_es') ?>><?= h($form['description_es']) ?></textarea>
+          <p class="help" data-i18n="categories.blankEs">Leave Spanish blank to show the English text.</p>
+          <?= field_error($errors, 'description_es') ?>
+        </div>
+      </div>
     </div>
     <div>
       <label for="phone" data-i18n="brand.phone">Phone</label>

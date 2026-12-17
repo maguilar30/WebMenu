@@ -19,7 +19,9 @@ CREATE TABLE restaurants (
   name VARCHAR(160) NOT NULL,
   slug VARCHAR(80) NOT NULL,
   tagline VARCHAR(200) NULL,
+  tagline_es VARCHAR(200) NULL,
   description TEXT NULL,
+  description_es TEXT NULL,
   logo_path VARCHAR(255) NULL,
   phone VARCHAR(40) NULL,
   public_email VARCHAR(190) NULL,
@@ -95,7 +97,9 @@ CREATE TABLE dishes (
   restaurant_id INT UNSIGNED NOT NULL,
   category_id INT UNSIGNED NOT NULL,
   name VARCHAR(160) NOT NULL,
+  name_es VARCHAR(160) NULL,
   description TEXT NULL,
+  description_es TEXT NULL,
   price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   image_path VARCHAR(255) NULL,
   is_available TINYINT(1) NOT NULL DEFAULT 1,
@@ -109,19 +113,21 @@ CREATE TABLE dishes (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO restaurants
-  (name, slug, tagline, description, phone, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active)
+  (name, slug, tagline, tagline_es, description, description_es, phone, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active)
 VALUES
-  ('Harbor & Rye', 'harbor-and-rye', 'Wood fire, cold sea, warm bread',
+  ('Harbor & Rye', 'harbor-and-rye', 'Wood fire, cold sea, warm bread', 'Fuego de leña, mar frío, pan caliente',
    'A neighborhood dining room for grilled fish, oysters, and long dinners.',
+   'Un comedor de barrio para pescado a la parrilla, ostras y cenas largas.',
    '(415) 555-0148', '18 Wharf Lane, San Francisco', 'https://example.com',
    '$', '#1f4e5f', 1, 1, 1);
 SET @harbor := LAST_INSERT_ID();
 
 INSERT INTO restaurants
-  (name, slug, tagline, description, phone, address, currency_symbol, primary_color, show_unavailable, is_published, is_active)
+  (name, slug, tagline, tagline_es, description, description_es, phone, address, currency_symbol, primary_color, show_unavailable, is_published, is_active)
 VALUES
-  ('Mesa Verde', 'mesa-verde', 'Fire, herbs, and late lunches',
+  ('Mesa Verde', 'mesa-verde', 'Fire, herbs, and late lunches', 'Fuego, hierbas y almuerzos tardíos',
    'Wood-grilled plates, salsas, and aguas frescas from a small open kitchen.',
+   'Platos a la leña, salsas y aguas frescas de una cocina abierta pequeña.',
    '(505) 555-0194', '42 Canyon Road, Santa Fe',
    '$', '#7a3b24', 1, 1, 1);
 SET @mesa := LAST_INSERT_ID();
@@ -145,14 +151,14 @@ INSERT INTO categories (restaurant_id, name, name_es, description, description_e
   (@harbor, 'Dessert', 'Postre', NULL, NULL, 4);
 SET @h_dessert := LAST_INSERT_ID();
 
-INSERT INTO dishes (restaurant_id, category_id, name, description, price, is_available, sort_order) VALUES
-  (@harbor, @h_starters, 'Oysters, chili and lime', 'Half dozen, served on ice.', 18.00, 1, 1),
-  (@harbor, @h_starters, 'Rye sourdough and cultured butter', 'Baked this morning.', 8.00, 1, 2),
-  (@harbor, @h_fire, 'Charred broccoli, almond, lemon', 'With chili oil.', 14.00, 1, 1),
-  (@harbor, @h_fire, 'Clams, white wine, herbs', 'Grilled in the shell.', 22.00, 0, 2),
-  (@harbor, @h_mains, 'Market fish, brown butter, capers', 'The catch changes daily.', 32.00, 1, 1),
-  (@harbor, @h_mains, 'Dry-aged steak and pepper sauce', 'Served with greens.', 44.00, 1, 2),
-  (@harbor, @h_dessert, 'Olive oil cake and citrus', 'Warm, with creme fraiche.', 11.00, 1, 1);
+INSERT INTO dishes (restaurant_id, category_id, name, name_es, description, description_es, price, is_available, sort_order) VALUES
+  (@harbor, @h_starters, 'Oysters, chili and lime', 'Ostras, chile y limón', 'Half dozen, served on ice.', 'Media docena, servidas en hielo.', 18.00, 1, 1),
+  (@harbor, @h_starters, 'Rye sourdough and cultured butter', 'Pan de centeno y mantequilla', 'Baked this morning.', 'Horneado esta mañana.', 8.00, 1, 2),
+  (@harbor, @h_fire, 'Charred broccoli, almond, lemon', 'Brócoli a la parrilla, almendra y limón', 'With chili oil.', 'Con aceite de chile.', 14.00, 1, 1),
+  (@harbor, @h_fire, 'Clams, white wine, herbs', 'Almejas, vino blanco y hierbas', 'Grilled in the shell.', 'A la parrilla en su concha.', 22.00, 0, 2),
+  (@harbor, @h_mains, 'Market fish, brown butter, capers', 'Pescado del día, mantequilla y alcaparras', 'The catch changes daily.', 'La pesca cambia cada día.', 32.00, 1, 1),
+  (@harbor, @h_mains, 'Dry-aged steak and pepper sauce', 'Corte madurado y salsa de pimienta', 'Served with greens.', 'Servido con hojas verdes.', 44.00, 1, 2),
+  (@harbor, @h_dessert, 'Olive oil cake and citrus', 'Bizcocho de aceite y cítricos', 'Warm, with creme fraiche.', 'Tibio, con crema.', 11.00, 1, 1);
 
 INSERT INTO categories (restaurant_id, name, name_es, description, description_es, sort_order) VALUES
   (@mesa, 'Antojitos', 'Antojitos', 'To share at the start', 'Para compartir al inicio', 1);
@@ -164,12 +170,12 @@ INSERT INTO categories (restaurant_id, name, name_es, description, description_e
   (@mesa, 'Coolers', 'Bebidas', NULL, NULL, 3);
 SET @m_drinks := LAST_INSERT_ID();
 
-INSERT INTO dishes (restaurant_id, category_id, name, description, price, is_available, sort_order) VALUES
-  (@mesa, @m_anto, 'Guacamole, sesame, radish', 'With warm tortillas.', 12.00, 1, 1),
-  (@mesa, @m_anto, 'Queso fundido', 'Roasted chile and mushrooms.', 13.00, 0, 2),
-  (@mesa, @m_plates, 'Carne asada and salsa verde', 'Grilled over wood.', 24.00, 1, 1),
-  (@mesa, @m_plates, 'Mushroom tlayuda', 'Black beans, cabbage, and herbs.', 19.00, 1, 2),
-  (@mesa, @m_drinks, 'Hibiscus cooler', 'Lime and a pinch of salt.', 5.00, 1, 1);
+INSERT INTO dishes (restaurant_id, category_id, name, name_es, description, description_es, price, is_available, sort_order) VALUES
+  (@mesa, @m_anto, 'Guacamole, sesame, radish', 'Guacamole, ajonjolí y rábano', 'With warm tortillas.', 'Con tortillas calientes.', 12.00, 1, 1),
+  (@mesa, @m_anto, 'Queso fundido', 'Queso fundido', 'Roasted chile and mushrooms.', 'Chile asado y hongos.', 13.00, 0, 2),
+  (@mesa, @m_plates, 'Carne asada and salsa verde', 'Carne asada y salsa verde', 'Grilled over wood.', 'Asada a la leña.', 24.00, 1, 1),
+  (@mesa, @m_plates, 'Mushroom tlayuda', 'Tlayuda de hongos', 'Black beans, cabbage, and herbs.', 'Frijoles negros, repollo y hierbas.', 19.00, 1, 2),
+  (@mesa, @m_drinks, 'Hibiscus cooler', 'Agua de jamaica', 'Lime and a pinch of salt.', 'Limón y una pizca de sal.', 5.00, 1, 1);
 
 CREATE TABLE advertisements (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

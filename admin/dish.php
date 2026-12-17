@@ -27,7 +27,9 @@ if ($requestedId > 0) {
 $errors = [];
 $form = [
     'name' => $dish['name'] ?? '',
+    'name_es' => $dish['name_es'] ?? '',
     'description' => $dish['description'] ?? '',
+    'description_es' => $dish['description_es'] ?? '',
     'price' => $dish ? number_format((float) $dish['price'], 2, '.', '') : '',
     'category_id' => (string) ($dish['category_id'] ?? ($_GET['category'] ?? $categories[0]['id'])),
     'is_available' => $dish ? (int) $dish['is_available'] === 1 : true,
@@ -36,7 +38,9 @@ $form = [
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $form['name'] = trim(strip_tags(post('name')));
+    $form['name_es'] = trim(strip_tags(post('name_es')));
     $form['description'] = trim((string) ($_POST['description'] ?? ''));
+    $form['description_es'] = trim((string) ($_POST['description_es'] ?? ''));
     $form['price'] = post('price');
     $form['category_id'] = (string) (int) post('category_id');
     $form['is_available'] = post_bool('is_available');
@@ -45,8 +49,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($form['name'] === '' || strlen($form['name']) > 160) {
         $errors['name'] = 'Enter a dish name (160 characters or fewer).';
     }
+    if (strlen($form['name_es']) > 160) {
+        $errors['name_es'] = 'Keep the Spanish name to 160 characters or fewer.';
+    }
     if (strlen($form['description']) > 4000) {
         $errors['description'] = 'Keep the description to 4000 characters or fewer.';
+    }
+    if (strlen($form['description_es']) > 4000) {
+        $errors['description_es'] = 'Keep the Spanish description to 4000 characters or fewer.';
     }
     if ($form['price'] === '') {
         $errors['price'] = 'Enter a price.';
@@ -72,6 +82,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors && $category && $price !== null) {
         $description = $form['description'] !== '' ? $form['description'] : null;
+        $nameEs = $form['name_es'] !== '' ? $form['name_es'] : null;
+        $descriptionEs = $form['description_es'] !== '' ? $form['description_es'] : null;
         $available = $form['is_available'] ? 1 : 0;
         $imagePath = $dish['image_path'] ?? null;
         if ($uploaded !== null) {
@@ -91,13 +103,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $stmt = db()->prepare(
                 'UPDATE dishes
-                 SET category_id = ?, name = ?, description = ?, price = ?, image_path = ?, is_available = ?, sort_order = ?
+                 SET category_id = ?, name = ?, name_es = ?, description = ?, description_es = ?, price = ?, image_path = ?, is_available = ?, sort_order = ?
                  WHERE id = ? AND restaurant_id = ?'
             );
             $stmt->execute([
                 (int) $category['id'],
                 $form['name'],
+                $nameEs,
                 $description,
+                $descriptionEs,
                 $price,
                 $imagePath,
                 $available,
@@ -108,14 +122,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('success', 'Dish saved.');
         } else {
             $stmt = db()->prepare(
-                'INSERT INTO dishes (restaurant_id, category_id, name, description, price, image_path, is_available, sort_order)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO dishes (restaurant_id, category_id, name, name_es, description, description_es, price, image_path, is_available, sort_order)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $stmt->execute([
                 $restaurantId,
                 (int) $category['id'],
                 $form['name'],
+                $nameEs,
                 $description,
+                $descriptionEs,
                 $price,
                 $imagePath,
                 $available,
@@ -131,7 +147,7 @@ render_header($dish ? 'Edit dish' : 'Add dish', ['active' => 'dishes', 'i18n' =>
 ?>
 <div class="page-head">
   <h1 data-i18n="<?= $dish ? 'dish.edit' : 'dish.add' ?>"><?= $dish ? 'Edit dish' : 'Add dish' ?></h1>
-  <p data-i18n="dish.lead">The price is what guests see on the menu.</p>
+  <p data-i18n="dish.lead">Guests see the name and description for the language they choose. The price is the same in both.</p>
 </div>
 
 <form method="post" enctype="multipart/form-data" class="card stack">
@@ -139,12 +155,39 @@ render_header($dish ? 'Edit dish' : 'Add dish', ['active' => 'dishes', 'i18n' =>
   <?php if ($dish): ?>
     <input type="hidden" name="id" value="<?= (int) $dish['id'] ?>">
   <?php endif; ?>
-  <div class="form-grid">
-    <div>
-      <label for="name" data-i18n="dish.name">Dish name</label>
-      <input id="name" name="name" required maxlength="160" value="<?= h((string) $form['name']) ?>"<?= invalid_attr($errors, 'name') ?>>
-      <?= field_error($errors, 'name') ?>
+  <?php $openEs = !isset($errors['name']) && !isset($errors['description']) && (isset($errors['name_es']) || isset($errors['description_es'])); ?>
+  <div class="lang-tabs" data-lang-tabs>
+    <div class="lang-tablist" role="tablist" data-i18n-aria="dish.langTabs" aria-label="Dish language">
+      <button type="button" class="lang-tab<?= $openEs ? '' : ' is-active' ?>" role="tab" id="dish-tab-en" aria-selected="<?= $openEs ? 'false' : 'true' ?>" aria-controls="dish-panel-en"<?= $openEs ? ' tabindex="-1"' : '' ?> data-i18n="categories.tabEn">English</button>
+      <button type="button" class="lang-tab<?= $openEs ? ' is-active' : '' ?>" role="tab" id="dish-tab-es" aria-selected="<?= $openEs ? 'true' : 'false' ?>" aria-controls="dish-panel-es"<?= $openEs ? '' : ' tabindex="-1"' ?> data-i18n="categories.tabEs">Spanish</button>
     </div>
+    <div class="lang-panel" role="tabpanel" id="dish-panel-en" aria-labelledby="dish-tab-en"<?= $openEs ? ' hidden' : '' ?>>
+      <div>
+        <label for="name" data-i18n="categories.name">Name</label>
+        <input id="name" name="name" required maxlength="160" value="<?= h((string) $form['name']) ?>"<?= invalid_attr($errors, 'name') ?>>
+        <?= field_error($errors, 'name') ?>
+      </div>
+      <div>
+        <label for="description" data-i18n="categories.description">Description</label>
+        <textarea id="description" name="description" maxlength="4000"<?= invalid_attr($errors, 'description') ?>><?= h((string) $form['description']) ?></textarea>
+        <?= field_error($errors, 'description') ?>
+      </div>
+    </div>
+    <div class="lang-panel" role="tabpanel" id="dish-panel-es" aria-labelledby="dish-tab-es"<?= $openEs ? '' : ' hidden' ?>>
+      <div>
+        <label for="name_es" data-i18n="categories.name">Name</label>
+        <input id="name_es" name="name_es" maxlength="160" value="<?= h((string) $form['name_es']) ?>"<?= invalid_attr($errors, 'name_es') ?>>
+        <?= field_error($errors, 'name_es') ?>
+      </div>
+      <div>
+        <label for="description_es" data-i18n="categories.description">Description</label>
+        <textarea id="description_es" name="description_es" maxlength="4000"<?= invalid_attr($errors, 'description_es') ?>><?= h((string) $form['description_es']) ?></textarea>
+        <p class="help" data-i18n="categories.blankEs">Leave Spanish blank to show the English text.</p>
+        <?= field_error($errors, 'description_es') ?>
+      </div>
+    </div>
+  </div>
+  <div class="form-grid">
     <div>
       <label for="price" data-i18n="dishes.price">Price</label>
       <input id="price" name="price" inputmode="decimal" required value="<?= h((string) $form['price']) ?>"<?= invalid_attr($errors, 'price') ?>>
@@ -162,11 +205,6 @@ render_header($dish ? 'Edit dish' : 'Add dish', ['active' => 'dishes', 'i18n' =>
     <div class="checkline">
       <input id="is_available" name="is_available" type="checkbox" value="1"<?= checked((bool) $form['is_available']) ?>>
       <label for="is_available" data-i18n="dish.available">Available to order</label>
-    </div>
-    <div class="wide">
-      <label for="description" data-i18n="categories.description">Description</label>
-      <textarea id="description" name="description" maxlength="4000"<?= invalid_attr($errors, 'description') ?>><?= h((string) $form['description']) ?></textarea>
-      <?= field_error($errors, 'description') ?>
     </div>
     <div class="wide">
       <label for="image" data-i18n="dish.photo">Photo</label>

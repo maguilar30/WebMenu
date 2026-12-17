@@ -81,8 +81,8 @@ render_header('Restaurants', ['active' => 'restaurants', 'i18n' => 'nav.restaura
         <div class="card-accent"></div>
         <div class="restaurant-card-body">
           <h2><?= h((string) $restaurant['name']) ?></h2>
-          <?php if (!empty($restaurant['tagline'])): ?>
-            <p><?= h((string) $restaurant['tagline']) ?></p>
+          <?php if (!empty($restaurant['tagline']) || !empty($restaurant['tagline_es'])): ?>
+            <p<?= bilingual_attrs(isset($restaurant['tagline']) ? (string) $restaurant['tagline'] : null, isset($restaurant['tagline_es']) ? (string) $restaurant['tagline_es'] : null, true) ?>><?= h(bilingual_text(isset($restaurant['tagline']) ? (string) $restaurant['tagline'] : null, isset($restaurant['tagline_es']) ? (string) $restaurant['tagline_es'] : null)) ?></p>
           <?php endif; ?>
           <?php if (!empty($restaurant['address'])): ?>
             <p class="meta"><?= h((string) $restaurant['address']) ?></p>

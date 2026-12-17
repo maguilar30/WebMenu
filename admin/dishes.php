@@ -45,7 +45,7 @@ render_header('Dishes', ['active' => 'dishes', 'i18n' => 'nav.dishes']);
 ?>
 <div class="page-head">
   <h1 data-i18n="nav.dishes">Dishes</h1>
-  <p data-i18n="dishes.lead">Name, photo, description, price, and whether guests can order it right now.</p>
+  <p data-i18n="dishes.lead">Name and description follow the language guests choose. Photo, price, and availability stay the same.</p>
 </div>
 
 <?php if (!$categories): ?>
@@ -80,9 +80,9 @@ render_header('Dishes', ['active' => 'dishes', 'i18n' => 'nav.dishes']);
               <?php foreach ($rows as $dish): ?>
                 <tr>
                   <td>
-                    <strong><?= h((string) $dish['name']) ?></strong>
-                    <?php if (!empty($dish['description'])): ?>
-                      <p class="meta"><?= h((string) $dish['description']) ?></p>
+                    <strong<?= bilingual_attrs((string) $dish['name'], isset($dish['name_es']) ? (string) $dish['name_es'] : null) ?>><?= h(bilingual_text((string) $dish['name'], isset($dish['name_es']) ? (string) $dish['name_es'] : null)) ?></strong>
+                    <?php if (!empty($dish['description']) || !empty($dish['description_es'])): ?>
+                      <p class="meta"<?= bilingual_attrs(isset($dish['description']) ? (string) $dish['description'] : null, isset($dish['description_es']) ? (string) $dish['description_es'] : null) ?> data-lang-breaks><?= nl2br(h(bilingual_text(isset($dish['description']) ? (string) $dish['description'] : null, isset($dish['description_es']) ? (string) $dish['description_es'] : null))) ?></p>
                     <?php endif; ?>
                   </td>
                   <td><?= h(money($symbol, $dish['price'])) ?></td>

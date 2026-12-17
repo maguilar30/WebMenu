@@ -139,7 +139,7 @@
       "categories.actions": "Actions",
       "status.visible": "Visible",
       "status.hidden": "Hidden",
-      "dishes.lead": "Name, photo, description, price, and whether guests can order it right now.",
+      "dishes.lead": "Name and description follow the language guests choose. Photo, price, and availability stay the same.",
       "dishes.emptyTitle": "Add a category first",
       "dishes.emptyHelp": "Dishes belong to a category so the public menu can group them.",
       "dishes.addCategory": "Add a category",
@@ -153,7 +153,8 @@
       "dishes.markOn": "Mark available",
       "dish.edit": "Edit dish",
       "dish.add": "Add dish",
-      "dish.lead": "The price is what guests see on the menu.",
+      "dish.lead": "Guests see the name and description for the language they choose. The price is the same in both.",
+      "dish.langTabs": "Dish language",
       "dish.name": "Dish name",
       "dish.category": "Category",
       "dish.available": "Available to order",
@@ -161,7 +162,8 @@
       "dish.photoHelp": "JPG, PNG, WEBP, or GIF up to 5 MB.",
       "dish.removePhoto": "Remove current photo",
       "dish.save": "Save dish",
-      "brand.lead": "This is what guests see at the top of the menu, plus the link printed on the QR card.",
+      "brand.lead": "Guests see the tagline and description for the language they choose. The name, link, and QR code stay the same.",
+      "brand.langTabs": "Branding language",
       "brand.name": "Restaurant name",
       "brand.link": "Public link",
       "brand.tagline": "Tagline",
@@ -292,7 +294,9 @@
       "err.categoryDescriptionEs": "Keep the Spanish description to 255 characters or fewer.",
       "err.categoryMissing": "That category is not on this menu.",
       "err.dishName": "Enter a dish name (160 characters or fewer).",
+      "err.dishNameEs": "Keep the Spanish name to 160 characters or fewer.",
       "err.description": "Keep the description to 4000 characters or fewer.",
+      "err.dishDescriptionEs": "Keep the Spanish description to 4000 characters or fewer.",
       "err.price": "Enter a price.",
       "err.priceFormat": "Enter a price like 12.50.",
       "err.priceOptional": "Enter a price like 12.50, or leave it blank.",
@@ -302,6 +306,7 @@
       "err.slugTakenOther": "That public link is already used by another restaurant.",
       "err.slugTaken": "That public link is already used.",
       "err.tagline": "Keep the tagline to 200 characters or fewer.",
+      "err.taglineEs": "Keep the Spanish tagline to 200 characters or fewer.",
       "err.phone": "Keep the phone number to 40 characters or fewer.",
       "err.publicEmail": "Enter a valid public email, or leave it blank.",
       "err.address": "Keep the address to 255 characters or fewer.",
@@ -503,7 +508,7 @@
       "categories.actions": "Acciones",
       "status.visible": "Visible",
       "status.hidden": "Oculta",
-      "dishes.lead": "Nombre, foto, descripción, precio y si los clientes pueden pedirlo ahora.",
+      "dishes.lead": "El nombre y la descripción siguen el idioma que elijan los clientes. La foto, el precio y la disponibilidad no cambian.",
       "dishes.emptyTitle": "Primero agrega una categoría",
       "dishes.emptyHelp": "Los platos pertenecen a una categoría para que el menú público pueda agruparlos.",
       "dishes.addCategory": "Agregar una categoría",
@@ -517,7 +522,8 @@
       "dishes.markOn": "Marcar disponible",
       "dish.edit": "Editar plato",
       "dish.add": "Agregar plato",
-      "dish.lead": "El precio es el que ven los clientes en el menú.",
+      "dish.lead": "Los clientes ven el nombre y la descripción del idioma que elijan. El precio es el mismo en ambos.",
+      "dish.langTabs": "Idioma del plato",
       "dish.name": "Nombre del plato",
       "dish.category": "Categoría",
       "dish.available": "Disponible para pedir",
@@ -525,7 +531,8 @@
       "dish.photoHelp": "JPG, PNG, WEBP o GIF de hasta 5 MB.",
       "dish.removePhoto": "Quitar la foto actual",
       "dish.save": "Guardar plato",
-      "brand.lead": "Esto es lo que ven los clientes al inicio del menú, además del enlace impreso en la tarjeta QR.",
+      "brand.lead": "Los clientes ven el lema y la descripción del idioma que elijan. El nombre, el enlace y el código QR no cambian.",
+      "brand.langTabs": "Idioma de la marca",
       "brand.name": "Nombre del restaurante",
       "brand.link": "Enlace público",
       "brand.tagline": "Lema",
@@ -656,7 +663,9 @@
       "err.categoryDescriptionEs": "Deja la descripción en español en 255 caracteres o menos.",
       "err.categoryMissing": "Esa categoría no está en este menú.",
       "err.dishName": "Escribe un nombre de plato (160 caracteres o menos).",
+      "err.dishNameEs": "Deja el nombre en español en 160 caracteres o menos.",
       "err.description": "Deja la descripción en 4000 caracteres o menos.",
+      "err.dishDescriptionEs": "Deja la descripción en español en 4000 caracteres o menos.",
       "err.price": "Escribe un precio.",
       "err.priceFormat": "Escribe un precio como 12.50.",
       "err.priceOptional": "Escribe un precio como 12.50, o déjalo en blanco.",
@@ -666,6 +675,7 @@
       "err.slugTakenOther": "Ese enlace público ya lo usa otro restaurante.",
       "err.slugTaken": "Ese enlace público ya está en uso.",
       "err.tagline": "Deja el lema en 200 caracteres o menos.",
+      "err.taglineEs": "Deja el lema en español en 200 caracteres o menos.",
       "err.phone": "Deja el teléfono en 40 caracteres o menos.",
       "err.publicEmail": "Escribe un correo público válido, o déjalo en blanco.",
       "err.website": "Escribe una dirección http:// o https:// completa, o déjala en blanco.",
@@ -783,7 +793,15 @@
     var en = el.getAttribute("data-en") || "";
     var es = el.getAttribute("data-es") || "";
     var text = currentLang() === "es" ? (es !== "" ? es : en) : (en !== "" ? en : es);
-    if (!el.querySelector || !el.querySelector("*")) el.textContent = text;
+    if (el.hasAttribute("data-lang-breaks")) {
+      el.textContent = "";
+      text.split("\n").forEach(function (line, i) {
+        if (i) el.appendChild(document.createElement("br"));
+        el.appendChild(document.createTextNode(line));
+      });
+    } else if (!el.querySelector || !el.querySelector("*")) {
+      el.textContent = text;
+    }
     if (el.hasAttribute("data-lang-optional")) el.hidden = text === "";
   }
 

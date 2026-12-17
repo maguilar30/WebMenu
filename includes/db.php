@@ -46,6 +46,8 @@ function ensure_installed(): void
         fail_setup('The webmenu tables are missing. Import sql/schema.sql, then reload this page.');
     }
     ensure_category_translations();
+    ensure_dish_translations();
+    ensure_restaurant_translations();
 }
 
 function ensure_category_translations(): void
@@ -56,5 +58,27 @@ function ensure_category_translations(): void
     }
     if (!in_array('description_es', $columns, true)) {
         db()->exec('ALTER TABLE categories ADD COLUMN description_es VARCHAR(255) NULL AFTER description');
+    }
+}
+
+function ensure_dish_translations(): void
+{
+    $columns = db()->query('SHOW COLUMNS FROM dishes')->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('name_es', $columns, true)) {
+        db()->exec('ALTER TABLE dishes ADD COLUMN name_es VARCHAR(160) NULL AFTER name');
+    }
+    if (!in_array('description_es', $columns, true)) {
+        db()->exec('ALTER TABLE dishes ADD COLUMN description_es TEXT NULL AFTER description');
+    }
+}
+
+function ensure_restaurant_translations(): void
+{
+    $columns = db()->query('SHOW COLUMNS FROM restaurants')->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('tagline_es', $columns, true)) {
+        db()->exec('ALTER TABLE restaurants ADD COLUMN tagline_es VARCHAR(200) NULL AFTER tagline');
+    }
+    if (!in_array('description_es', $columns, true)) {
+        db()->exec('ALTER TABLE restaurants ADD COLUMN description_es TEXT NULL AFTER description');
     }
 }

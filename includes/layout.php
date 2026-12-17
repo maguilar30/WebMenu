@@ -197,11 +197,11 @@ function render_menu_open(string $title, array $options): void
         echo '<span class="menu-logo menu-logo-fallback" aria-hidden="true">' . h(initial((string) ($restaurant['name'] ?? $title))) . '</span>';
     }
     echo '<h1>' . h((string) ($restaurant['name'] ?? $title)) . '</h1>';
-    if (!empty($restaurant['tagline'])) {
-        echo '<p class="menu-tagline">' . h((string) $restaurant['tagline']) . '</p>';
+    if (!empty($restaurant['tagline']) || !empty($restaurant['tagline_es'])) {
+        echo '<p class="menu-tagline"' . bilingual_attrs(isset($restaurant['tagline']) ? (string) $restaurant['tagline'] : null, isset($restaurant['tagline_es']) ? (string) $restaurant['tagline_es'] : null, true) . '>' . h(bilingual_text(isset($restaurant['tagline']) ? (string) $restaurant['tagline'] : null, isset($restaurant['tagline_es']) ? (string) $restaurant['tagline_es'] : null)) . '</p>';
     }
-    if (!empty($restaurant['description'])) {
-        echo '<p class="menu-about">' . nl2br(h((string) $restaurant['description'])) . '</p>';
+    if (!empty($restaurant['description']) || !empty($restaurant['description_es'])) {
+        echo '<p class="menu-about"' . bilingual_attrs(isset($restaurant['description']) ? (string) $restaurant['description'] : null, isset($restaurant['description_es']) ? (string) $restaurant['description_es'] : null, true) . ' data-lang-breaks>' . nl2br(h(bilingual_text(isset($restaurant['description']) ? (string) $restaurant['description'] : null, isset($restaurant['description_es']) ? (string) $restaurant['description_es'] : null))) . '</p>';
     }
     echo '<ul class="menu-meta">';
     if (!empty($restaurant['address'])) {

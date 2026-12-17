@@ -53,17 +53,17 @@ render_header((string) $restaurant['name'], [
           <?php if (!empty($dish['image_path'])): ?>
             <img src="<?= h(upload_url((string) $dish['image_path'])) ?>" alt="">
           <?php else: ?>
-            <span class="dish-fallback" aria-hidden="true"><?= h(initial((string) $dish['name'])) ?></span>
+            <span class="dish-fallback" aria-hidden="true"<?= bilingual_attrs(initial((string) $dish['name']), initial((string) (($dish['name_es'] ?? '') !== '' ? $dish['name_es'] : $dish['name']))) ?>><?= h(initial((string) $dish['name'])) ?></span>
           <?php endif; ?>
         </div>
         <div>
           <div class="dish-top">
-            <h3><?= h((string) $dish['name']) ?></h3>
+            <h3<?= bilingual_attrs((string) $dish['name'], isset($dish['name_es']) ? (string) $dish['name_es'] : null) ?>><?= h(bilingual_text((string) $dish['name'], isset($dish['name_es']) ? (string) $dish['name_es'] : null)) ?></h3>
             <span class="leader" aria-hidden="true"></span>
             <p class="price"><?= h(money($symbol, $dish['price'])) ?></p>
           </div>
-          <?php if (!empty($dish['description'])): ?>
-            <p class="dish-desc"><?= nl2br(h((string) $dish['description'])) ?></p>
+          <?php if (!empty($dish['description']) || !empty($dish['description_es'])): ?>
+            <p class="dish-desc"<?= bilingual_attrs(isset($dish['description']) ? (string) $dish['description'] : null, isset($dish['description_es']) ? (string) $dish['description_es'] : null, true) ?> data-lang-breaks><?= nl2br(h(bilingual_text(isset($dish['description']) ? (string) $dish['description'] : null, isset($dish['description_es']) ? (string) $dish['description_es'] : null))) ?></p>
           <?php endif; ?>
           <?php if (!$available): ?>
             <p class="badge badge-off" data-i18n="menu.unavailable">Unavailable</p>
