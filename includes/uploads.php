@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 function store_upload(array $file, string $subdir): string
 {
-    if (preg_match('/^[1-9][0-9]*$/', $subdir) !== 1 && $subdir !== 'ads') {
+    if (preg_match('/^[1-9][0-9]*$/', $subdir) !== 1 && $subdir !== 'ads' && $subdir !== 'site') {
         throw new RuntimeException('Upload folder is not valid.');
     }
     $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);

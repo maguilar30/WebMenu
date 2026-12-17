@@ -63,6 +63,31 @@ function find_dish(int $id, int $restaurantId): ?array
     return $row ?: null;
 }
 
+function site_setting(string $key): ?string
+{
+    static $cache = [];
+    if (array_key_exists($key, $cache)) {
+        return $cache[$key];
+    }
+    $stmt = db()->prepare('SELECT setting_value FROM settings WHERE setting_key = ? LIMIT 1');
+    $stmt->execute([$key]);
+    $value = $stmt->fetchColumn();
+    $cache[$key] = is_string($value) && $value !== '' ? $value : null;
+    return $cache[$key];
+}
+
+function set_site_setting(string $key, ?string $value): void
+{
+    if ($value === null || $value === '') {
+        db()->prepare('DELETE FROM settings WHERE setting_key = ?')->execute([$key]);
+    } else {
+        db()->prepare(
+            'INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)
+             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)'
+        )->execute([$key, $value]);
+    }
+}
+
 function restaurant_counts(int $restaurantId): array
 {
     $stmt = db()->prepare(

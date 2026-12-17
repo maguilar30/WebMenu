@@ -122,6 +122,8 @@ p { margin: 0; }
 .brand-light { color: #f6f1ea; }
 .brand-mark { display: inline-flex; color: var(--espresso); }
 .brand-light .brand-mark { color: #f6f1ea; }
+.brand-logo { width: 28px; height: 28px; object-fit: contain; border-radius: 8px; background: white; }
+.brand-foot { color: inherit; font-weight: 600; }
 
 .linkish {
   background: none;

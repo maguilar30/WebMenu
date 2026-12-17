@@ -58,13 +58,36 @@ function brand_mark(): string
     return '<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M8 11h16M8 16h16M8 21h10" stroke="#f4efe6" stroke-width="2" stroke-linecap="round"/></svg>';
 }
 
+function site_logo_html(): string
+{
+    $path = site_setting('logo_path');
+    if ($path !== null) {
+        return '<img class="brand-logo" src="' . h(upload_url($path)) . '" alt="">';
+    }
+    return '<span class="brand-mark">' . brand_mark() . '</span>';
+}
+
+function site_brand_name(): string
+{
+    $name = site_setting('site_name');
+    if ($name !== null) {
+        return $name;
+    }
+    return (string) config('name', 'WebMenu');
+}
+
+function site_brand_label(): string
+{
+    return '<span>' . h(site_brand_name()) . '</span>';
+}
+
 function render_header(string $title, array $options = []): void
 {
     $GLOBALS['layout_started'] = true;
     $variant = (string) ($options['variant'] ?? 'app');
     $user = current_user();
     $active = (string) ($options['active'] ?? '');
-    $app = (string) config('name', 'WebMenu');
+    $app = site_brand_name();
     $documentTitle = $title === $app ? $app : $title . ' · ' . $app;
     $titleKey = (string) ($options['i18n'] ?? '');
     $titleAttr = $titleKey !== '' ? ' data-i18n="' . h($titleKey) . '"' : '';
@@ -114,7 +137,7 @@ function render_header(string $title, array $options = []): void
         echo '</div>';
     } else {
         echo '<header class="public-bar"><div class="public-bar-inner">';
-        echo '<a class="brand" href="' . h(url('/index.php')) . '"><span class="brand-mark">' . brand_mark() . '</span><span>WebMenu</span></a>';
+        echo '<a class="brand" href="' . h(url('/index.php')) . '">' . site_logo_html() . site_brand_label() . '</a>';
         echo '<nav class="public-nav" data-i18n-aria="nav.accountMenu" aria-label="Account">';
         echo '<a class="' . ($active === 'restaurants' ? 'is-active' : '') . '" href="' . h(url('/index.php')) . '" data-i18n="nav.restaurants">Restaurants</a>';
         if ($user) {
@@ -155,7 +178,7 @@ function render_sidebar(array $user, string $active): void
 
     echo '<aside class="sidebar" id="sidebar" data-sidebar>';
     $home = $user['role'] === 'system_admin' ? url('/system/index.php') : url('/admin/index.php');
-    echo '<a class="brand brand-light" href="' . h($home) . '"><span class="brand-mark">' . brand_mark() . '</span><span>WebMenu</span></a>';
+    echo '<a class="brand brand-light" href="' . h($home) . '">' . site_logo_html() . site_brand_label() . '</a>';
     echo '<p class="sidebar-role">' . role_html((string) $user['role']) . '</p>';
     echo '<nav class="side-nav" data-i18n-aria="nav.admin" aria-label="Admin">';
     foreach ($items as $item) {
@@ -235,7 +258,7 @@ function render_footer(): void
 {
     $state = layout_state();
     if (($state['variant'] ?? '') === 'menu') {
-        echo '</main><footer class="menu-foot"><a href="' . h(url('/index.php')) . '" data-i18n="menu.all">All restaurants</a><span>WebMenu</span></footer>';
+        echo '</main><footer class="menu-foot"><a href="' . h(url('/index.php')) . '" data-i18n="menu.all">All restaurants</a><span class="brand brand-foot">' . site_logo_html() . site_brand_label() . '</span></footer>';
     } else {
         echo '</main>';
         $user = current_user();

@@ -49,6 +49,7 @@ function ensure_installed(): void
     ensure_dish_translations();
     ensure_restaurant_translations();
     ensure_restaurant_plans();
+    ensure_site_settings();
 }
 
 function ensure_category_translations(): void
@@ -90,4 +91,14 @@ function ensure_restaurant_plans(): void
     if (!in_array('plan', $columns, true)) {
         db()->exec("ALTER TABLE restaurants ADD COLUMN plan ENUM('free','basic','advanced','premium') NOT NULL DEFAULT 'free' AFTER is_active");
     }
+}
+
+function ensure_site_settings(): void
+{
+    db()->exec(
+        'CREATE TABLE IF NOT EXISTS settings (
+            setting_key VARCHAR(40) PRIMARY KEY,
+            setting_value VARCHAR(255) NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
 }
