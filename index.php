@@ -31,7 +31,7 @@ render_header('Restaurants', ['active' => 'restaurants', 'i18n' => 'nav.restaura
                 <p><?= nl2br(h((string) $ad['description'])) ?></p>
               <?php endif; ?>
               <?php if ($ad['price'] !== null && $ad['price'] !== ''): ?>
-                <p class="hero-price"><?= h(money('$', $ad['price'])) ?></p>
+                <p class="hero-price"><?= h(money('₡', $ad['price'])) ?></p>
               <?php endif; ?>
             </div>
           </article>
