@@ -222,7 +222,7 @@ function render_menu_open(string $title, array $options): void
     if ($sections) {
         echo '<nav class="menu-cats" data-i18n-aria="menu.cats" aria-label="Categories">';
         foreach ($sections as $section) {
-            echo '<a href="#cat-' . (int) $section['id'] . '">' . h((string) $section['name']) . '</a>';
+            echo '<a href="#cat-' . (int) $section['id'] . '"' . bilingual_attrs((string) $section['name'], isset($section['name_es']) ? (string) $section['name_es'] : null) . '>' . h(bilingual_text((string) $section['name'], isset($section['name_es']) ? (string) $section['name_es'] : null)) . '</a>';
         }
         echo '</nav>';
     }

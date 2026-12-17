@@ -59,7 +59,7 @@ render_header('Dishes', ['active' => 'dishes', 'i18n' => 'nav.dishes']);
   <?php foreach ($categories as $category): ?>
     <section class="card">
       <div class="card-head">
-        <h2><?= h((string) $category['name']) ?></h2>
+        <h2<?= bilingual_attrs((string) $category['name'], isset($category['name_es']) ? (string) $category['name_es'] : null) ?>><?= h(bilingual_text((string) $category['name'], isset($category['name_es']) ? (string) $category['name_es'] : null)) ?></h2>
         <a href="<?= h(url('/admin/dish.php?category=' . (int) $category['id'])) ?>" data-i18n="dishes.addShort">Add dish</a>
       </div>
       <?php $rows = $byCategory[(int) $category['id']] ?? []; ?>

@@ -79,7 +79,9 @@ CREATE TABLE categories (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   restaurant_id INT UNSIGNED NOT NULL,
   name VARCHAR(120) NOT NULL,
+  name_es VARCHAR(120) NULL,
   description VARCHAR(255) NULL,
+  description_es VARCHAR(255) NULL,
   sort_order INT NOT NULL DEFAULT 0,
   is_active TINYINT(1) NOT NULL DEFAULT 1,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -130,17 +132,17 @@ INSERT INTO users (restaurant_id, role, name, email, password_hash) VALUES
   (@mesa, 'restaurant_admin', 'Mesa Owner', 'owner@mesa.test', '$2y$10$EIHohjRxCITEBePRBckt3eBtV0X3c/aAclbPtqgBfiKAQCIYBHW0i'),
   (NULL, 'user', 'Sample Member', 'member@webmenu.test', '$2y$10$3imUWAkmum6P79N39xdOI.Pp7qdALNDsf.sOmkiaDzqlPHqDySGxS');
 
-INSERT INTO categories (restaurant_id, name, description, sort_order) VALUES
-  (@harbor, 'Starters', 'Small plates while the fire gets going', 1);
+INSERT INTO categories (restaurant_id, name, name_es, description, description_es, sort_order) VALUES
+  (@harbor, 'Starters', 'Entradas', 'Small plates while the fire gets going', 'Platillos pequeños mientras se enciende el fuego', 1);
 SET @h_starters := LAST_INSERT_ID();
-INSERT INTO categories (restaurant_id, name, description, sort_order) VALUES
-  (@harbor, 'From the fire', NULL, 2);
+INSERT INTO categories (restaurant_id, name, name_es, description, description_es, sort_order) VALUES
+  (@harbor, 'From the fire', 'De la parrilla', NULL, NULL, 2);
 SET @h_fire := LAST_INSERT_ID();
-INSERT INTO categories (restaurant_id, name, description, sort_order) VALUES
-  (@harbor, 'Mains', NULL, 3);
+INSERT INTO categories (restaurant_id, name, name_es, description, description_es, sort_order) VALUES
+  (@harbor, 'Mains', 'Platos fuertes', NULL, NULL, 3);
 SET @h_mains := LAST_INSERT_ID();
-INSERT INTO categories (restaurant_id, name, description, sort_order) VALUES
-  (@harbor, 'Dessert', NULL, 4);
+INSERT INTO categories (restaurant_id, name, name_es, description, description_es, sort_order) VALUES
+  (@harbor, 'Dessert', 'Postre', NULL, NULL, 4);
 SET @h_dessert := LAST_INSERT_ID();
 
 INSERT INTO dishes (restaurant_id, category_id, name, description, price, is_available, sort_order) VALUES
@@ -152,14 +154,14 @@ INSERT INTO dishes (restaurant_id, category_id, name, description, price, is_ava
   (@harbor, @h_mains, 'Dry-aged steak and pepper sauce', 'Served with greens.', 44.00, 1, 2),
   (@harbor, @h_dessert, 'Olive oil cake and citrus', 'Warm, with creme fraiche.', 11.00, 1, 1);
 
-INSERT INTO categories (restaurant_id, name, description, sort_order) VALUES
-  (@mesa, 'Antojitos', 'To share at the start', 1);
+INSERT INTO categories (restaurant_id, name, name_es, description, description_es, sort_order) VALUES
+  (@mesa, 'Antojitos', 'Antojitos', 'To share at the start', 'Para compartir al inicio', 1);
 SET @m_anto := LAST_INSERT_ID();
-INSERT INTO categories (restaurant_id, name, description, sort_order) VALUES
-  (@mesa, 'Plates', NULL, 2);
+INSERT INTO categories (restaurant_id, name, name_es, description, description_es, sort_order) VALUES
+  (@mesa, 'Plates', 'Platos', NULL, NULL, 2);
 SET @m_plates := LAST_INSERT_ID();
-INSERT INTO categories (restaurant_id, name, description, sort_order) VALUES
-  (@mesa, 'Coolers', NULL, 3);
+INSERT INTO categories (restaurant_id, name, name_es, description, description_es, sort_order) VALUES
+  (@mesa, 'Coolers', 'Bebidas', NULL, NULL, 3);
 SET @m_drinks := LAST_INSERT_ID();
 
 INSERT INTO dishes (restaurant_id, category_id, name, description, price, is_available, sort_order) VALUES

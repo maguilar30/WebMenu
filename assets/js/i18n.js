@@ -119,9 +119,17 @@
       "dash.available": "Available now",
       "dash.editDishes": "Edit dishes",
       "categories.edit": "Edit category",
-      "categories.lead": "Groups such as starters, mains, and drinks. Guests only see categories that are visible and have dishes.",
+      "categories.lead": "Groups such as starters, mains, and drinks. Guests see the name and description for the language they choose.",
+      "categories.tabEn": "English",
+      "categories.tabEs": "Spanish",
+      "categories.langTabs": "Category language",
       "categories.name": "Name",
+      "categories.nameEn": "Name in English",
+      "categories.nameEs": "Name in Spanish",
       "categories.description": "Description",
+      "categories.descriptionEn": "Description in English",
+      "categories.descriptionEs": "Description in Spanish",
+      "categories.blankEs": "Leave Spanish blank to show the English text.",
       "categories.visibleCheck": "Visible on the public menu",
       "categories.save": "Save category",
       "categories.add": "Add category",
@@ -279,7 +287,9 @@
       "err.emailUsed": "Another account already uses that email.",
       "err.currentPassword": "The current password is not right.",
       "err.categoryName": "Enter a category name (120 characters or fewer).",
+      "err.categoryNameEs": "Keep the Spanish name to 120 characters or fewer.",
       "err.categoryDescription": "Keep the description to 255 characters or fewer.",
+      "err.categoryDescriptionEs": "Keep the Spanish description to 255 characters or fewer.",
       "err.categoryMissing": "That category is not on this menu.",
       "err.dishName": "Enter a dish name (160 characters or fewer).",
       "err.description": "Keep the description to 4000 characters or fewer.",
@@ -473,9 +483,17 @@
       "dash.available": "Disponibles ahora",
       "dash.editDishes": "Editar platos",
       "categories.edit": "Editar categoría",
-      "categories.lead": "Grupos como entradas, platos fuertes y bebidas. Los clientes solo ven las categorías visibles que tienen platos.",
+      "categories.lead": "Grupos como entradas, platos fuertes y bebidas. Los clientes ven el nombre y la descripción del idioma que elijan.",
+      "categories.tabEn": "Inglés",
+      "categories.tabEs": "Español",
+      "categories.langTabs": "Idioma de la categoría",
       "categories.name": "Nombre",
+      "categories.nameEn": "Nombre en inglés",
+      "categories.nameEs": "Nombre en español",
       "categories.description": "Descripción",
+      "categories.descriptionEn": "Descripción en inglés",
+      "categories.descriptionEs": "Descripción en español",
+      "categories.blankEs": "Deja el español en blanco para mostrar el texto en inglés.",
       "categories.visibleCheck": "Visible en el menú público",
       "categories.save": "Guardar categoría",
       "categories.add": "Agregar categoría",
@@ -633,7 +651,9 @@
       "err.emailUsed": "Otra cuenta ya usa ese correo.",
       "err.currentPassword": "La contraseña actual no es correcta.",
       "err.categoryName": "Escribe un nombre de categoría (120 caracteres o menos).",
+      "err.categoryNameEs": "Deja el nombre en español en 120 caracteres o menos.",
       "err.categoryDescription": "Deja la descripción en 255 caracteres o menos.",
+      "err.categoryDescriptionEs": "Deja la descripción en español en 255 caracteres o menos.",
       "err.categoryMissing": "Esa categoría no está en este menú.",
       "err.dishName": "Escribe un nombre de plato (160 caracteres o menos).",
       "err.description": "Deja la descripción en 4000 caracteres o menos.",
@@ -758,6 +778,15 @@
     });
   }
 
+  function applyLangText(el) {
+    if (!el || !el.getAttribute || !el.hasAttribute("data-lang-text")) return;
+    var en = el.getAttribute("data-en") || "";
+    var es = el.getAttribute("data-es") || "";
+    var text = currentLang() === "es" ? (es !== "" ? es : en) : (en !== "" ? en : es);
+    if (!el.querySelector || !el.querySelector("*")) el.textContent = text;
+    if (el.hasAttribute("data-lang-optional")) el.hidden = text === "";
+  }
+
   function applyElement(el) {
     if (!el || !el.getAttribute) return;
     var key = el.getAttribute("data-i18n");
@@ -781,8 +810,12 @@
     var lang = currentLang();
     document.documentElement.lang = lang;
     var scope = root && root.querySelectorAll ? root : document;
-    if (root && root.nodeType === 1) applyElement(root);
+    if (root && root.nodeType === 1) {
+      applyElement(root);
+      applyLangText(root);
+    }
     scope.querySelectorAll("[data-i18n], [data-i18n-placeholder], [data-i18n-aria]").forEach(applyElement);
+    scope.querySelectorAll("[data-lang-text]").forEach(applyLangText);
     if (!root || root === document) {
       var title = document.querySelector("title[data-i18n]");
       if (title) {

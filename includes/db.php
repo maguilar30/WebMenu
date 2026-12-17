@@ -45,4 +45,16 @@ function ensure_installed(): void
     } catch (PDOException) {
         fail_setup('The webmenu tables are missing. Import sql/schema.sql, then reload this page.');
     }
+    ensure_category_translations();
+}
+
+function ensure_category_translations(): void
+{
+    $columns = db()->query('SHOW COLUMNS FROM categories')->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('name_es', $columns, true)) {
+        db()->exec('ALTER TABLE categories ADD COLUMN name_es VARCHAR(120) NULL AFTER name');
+    }
+    if (!in_array('description_es', $columns, true)) {
+        db()->exec('ALTER TABLE categories ADD COLUMN description_es VARCHAR(255) NULL AFTER description');
+    }
 }

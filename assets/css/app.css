@@ -336,6 +336,26 @@ input:focus, textarea:focus, select:focus, button:focus-visible, a:focus-visible
 }
 .field-error { color: var(--danger); font-size: 0.9rem; margin-top: 0.3rem; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem 1rem; }
+.lang-tabs { display: grid; gap: 0.9rem; }
+.lang-tablist {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.lang-tab {
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  margin-bottom: -1px;
+  padding: 0.55rem 0.95rem;
+  cursor: pointer;
+}
+.lang-tab.is-active { color: var(--ink); border-bottom-color: var(--accent); }
+.lang-panel { display: grid; gap: 0.9rem; }
 .wide { grid-column: 1 / -1; }
 .checkline input { width: auto; }
 .checkline label { margin: 0; font-weight: 500; }

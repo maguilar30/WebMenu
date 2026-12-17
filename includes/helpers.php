@@ -327,6 +327,23 @@ function role_html(string $role): string
     return '<span data-i18n="' . h(role_key($role)) . '">' . h(role_label($role)) . '</span>';
 }
 
+function bilingual_attrs(?string $en, ?string $es, bool $optional = false): string
+{
+    $english = trim((string) $en);
+    $spanish = trim((string) $es);
+    $html = ' data-lang-text data-en="' . h($english) . '" data-es="' . h($spanish) . '"';
+    if ($optional) {
+        $html .= ' data-lang-optional';
+    }
+    return $html;
+}
+
+function bilingual_text(?string $en, ?string $es): string
+{
+    $english = trim((string) $en);
+    return $english !== '' ? $english : trim((string) $es);
+}
+
 function i18n(string $key, array $opts = []): string
 {
     $html = ' data-i18n="' . h($key) . '"';
@@ -389,7 +406,9 @@ function i18n_message_key(string $message): ?string
         'Another account already uses that email.' => 'err.emailUsed',
         'The current password is not right.' => 'err.currentPassword',
         'Enter a category name (120 characters or fewer).' => 'err.categoryName',
+        'Keep the Spanish name to 120 characters or fewer.' => 'err.categoryNameEs',
         'Keep the description to 255 characters or fewer.' => 'err.categoryDescription',
+        'Keep the Spanish description to 255 characters or fewer.' => 'err.categoryDescriptionEs',
         'That category is not on this menu.' => 'err.categoryMissing',
         'Enter a dish name (160 characters or fewer).' => 'err.dishName',
         'Keep the description to 4000 characters or fewer.' => 'err.description',

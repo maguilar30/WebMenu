@@ -109,6 +109,45 @@
     });
   }
 
+  document.querySelectorAll("[data-lang-tabs]").forEach(function (root) {
+    var tabs = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));
+    var panels = Array.prototype.slice.call(root.querySelectorAll('[role="tabpanel"]'));
+    var show = function (id) {
+      tabs.forEach(function (tab) {
+        var on = tab.getAttribute("aria-controls") === id;
+        tab.classList.toggle("is-active", on);
+        tab.setAttribute("aria-selected", on ? "true" : "false");
+        tab.tabIndex = on ? 0 : -1;
+      });
+      panels.forEach(function (panel) {
+        panel.hidden = panel.id !== id;
+      });
+    };
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener("click", function () {
+        show(tab.getAttribute("aria-controls"));
+      });
+      tab.addEventListener("keydown", function (event) {
+        var next = null;
+        if (event.key === "ArrowRight") next = tabs[(index + 1) % tabs.length];
+        if (event.key === "ArrowLeft") next = tabs[(index - 1 + tabs.length) % tabs.length];
+        if (event.key === "Home") next = tabs[0];
+        if (event.key === "End") next = tabs[tabs.length - 1];
+        if (!next) return;
+        event.preventDefault();
+        next.focus();
+        show(next.getAttribute("aria-controls"));
+      });
+    });
+    var form = root.closest("form");
+    if (form) {
+      form.addEventListener("invalid", function (event) {
+        var panel = event.target.closest('[role="tabpanel"]');
+        if (panel && root.contains(panel)) show(panel.id);
+      }, true);
+    }
+  });
+
   document.querySelectorAll("[data-preview]").forEach(function (input) {
     input.addEventListener("change", function () {
       var img = document.querySelector(input.getAttribute("data-preview"));

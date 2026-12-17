@@ -42,9 +42,9 @@ render_header((string) $restaurant['name'], [
 
 <?php foreach ($sections as $section): ?>
   <section class="menu-section" id="cat-<?= (int) $section['id'] ?>">
-    <h2><?= h((string) $section['name']) ?></h2>
-    <?php if (!empty($section['description'])): ?>
-      <p class="section-note"><?= h((string) $section['description']) ?></p>
+    <h2<?= bilingual_attrs((string) $section['name'], isset($section['name_es']) ? (string) $section['name_es'] : null) ?>><?= h(bilingual_text((string) $section['name'], isset($section['name_es']) ? (string) $section['name_es'] : null)) ?></h2>
+    <?php if (!empty($section['description']) || !empty($section['description_es'])): ?>
+      <p class="section-note"<?= bilingual_attrs(isset($section['description']) ? (string) $section['description'] : null, isset($section['description_es']) ? (string) $section['description_es'] : null, true) ?>><?= h(bilingual_text(isset($section['description']) ? (string) $section['description'] : null, isset($section['description_es']) ? (string) $section['description_es'] : null)) ?></p>
     <?php endif; ?>
     <?php foreach ($section['dishes'] as $dish): ?>
       <?php $available = (int) $dish['is_available'] === 1; ?>

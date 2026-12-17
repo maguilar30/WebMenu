@@ -5,7 +5,7 @@ require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
 [$user, $restaurant] = require_restaurant_admin();
 $restaurantId = (int) $restaurant['id'];
-$categoryStmt = db()->prepare('SELECT id, name FROM categories WHERE restaurant_id = ? ORDER BY sort_order, id');
+$categoryStmt = db()->prepare('SELECT id, name, name_es FROM categories WHERE restaurant_id = ? ORDER BY sort_order, id');
 $categoryStmt->execute([$restaurantId]);
 $categories = $categoryStmt->fetchAll();
 
@@ -154,7 +154,7 @@ render_header($dish ? 'Edit dish' : 'Add dish', ['active' => 'dishes', 'i18n' =>
       <label for="category_id" data-i18n="dish.category">Category</label>
       <select id="category_id" name="category_id"<?= invalid_attr($errors, 'category_id') ?>>
         <?php foreach ($categories as $category): ?>
-          <option value="<?= (int) $category['id'] ?>"<?= selected((string) $category['id'] === (string) $form['category_id']) ?>><?= h((string) $category['name']) ?></option>
+          <option value="<?= (int) $category['id'] ?>"<?= bilingual_attrs((string) $category['name'], isset($category['name_es']) ? (string) $category['name_es'] : null) ?><?= selected((string) $category['id'] === (string) $form['category_id']) ?>><?= h(bilingual_text((string) $category['name'], isset($category['name_es']) ? (string) $category['name_es'] : null)) ?></option>
         <?php endforeach; ?>
       </select>
       <?= field_error($errors, 'category_id') ?>
