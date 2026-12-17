@@ -779,9 +779,9 @@
 
   function currentLang() {
     try {
-      return localStorage.getItem(STORAGE) === "es" ? "es" : "en";
+      return localStorage.getItem(STORAGE) === "en" ? "en" : "es";
     } catch (e) {
-      return "en";
+      return "es";
     }
   }
 

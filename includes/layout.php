@@ -97,7 +97,7 @@ function render_header(string $title, array $options = []): void
         'scripts' => $options['scripts'] ?? [],
     ]);
 
-    echo '<!DOCTYPE html><html lang="en"><head>';
+    echo '<!DOCTYPE html><html lang="es"><head>';
     echo '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title' . $titleAttr . $suffixAttr . '>' . h($documentTitle) . '</title>';
     echo '<link rel="icon" href="' . h(asset('favicon.ico')) . '">';

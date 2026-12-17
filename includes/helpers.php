@@ -10,7 +10,7 @@ function fail_setup(string $message): never
 {
     http_response_code(500);
     $body = h($message);
-    echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
+    echo '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<link rel="icon" href="' . h(asset('favicon.ico')) . '">';
     echo '<title data-i18n="setup.title">WebMenu setup</title></head>';
     echo '<body style="font-family:Segoe UI,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;line-height:1.5">';
@@ -385,8 +385,8 @@ function lang_switch_html(): string
 {
     return '<div class="lang-switch"><label class="sr-only" for="lang" data-i18n="lang.label">Language</label>'
         . '<select id="lang" data-lang>'
+        . '<option value="es" selected>Español</option>'
         . '<option value="en">English</option>'
-        . '<option value="es">Español</option>'
         . '</select></div>';
 }
 
