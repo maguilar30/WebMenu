@@ -10,7 +10,14 @@ function fail_setup(string $message): never
 {
     http_response_code(500);
     $body = h($message);
-    echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>WebMenu setup</title></head><body style="font-family:Segoe UI,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;line-height:1.5"><h1>WebMenu needs a database</h1><p>' . $body . '</p></body></html>';
+    echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
+    echo '<title data-i18n="setup.title">WebMenu setup</title></head>';
+    echo '<body style="font-family:Segoe UI,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;line-height:1.5">';
+    echo '<div style="display:flex;justify-content:flex-end;margin-bottom:1rem">' . lang_switch_html() . '</div>';
+    echo '<h1 data-i18n="setup.needsDb">WebMenu needs a database</h1>';
+    echo '<p' . i18n_for_message($message) . '>' . $body . '</p>';
+    echo '<script src="' . h(asset('assets/js/i18n.js')) . '"></script>';
+    echo '</body></html>';
     exit;
 }
 
@@ -164,12 +171,12 @@ function csrf_field(): string
     return '<input type="hidden" name="csrf" value="' . h(csrf_token()) . '">';
 }
 
-function flash(string $type, string $message): void
+function flash(string $type, string $message, string $key = '', array $vars = []): void
 {
     if (!isset($_SESSION['flashes']) || !is_array($_SESSION['flashes'])) {
         $_SESSION['flashes'] = [];
     }
-    $_SESSION['flashes'][] = ['type' => $type, 'message' => $message];
+    $_SESSION['flashes'][] = ['type' => $type, 'message' => $message, 'key' => $key, 'vars' => $vars];
 }
 
 function pull_flashes(): array
@@ -306,6 +313,166 @@ function role_label(string $role): string
     };
 }
 
+function role_key(string $role): string
+{
+    return match ($role) {
+        'system_admin' => 'role.system',
+        'restaurant_admin' => 'role.restaurant',
+        default => 'role.user',
+    };
+}
+
+function role_html(string $role): string
+{
+    return '<span data-i18n="' . h(role_key($role)) . '">' . h(role_label($role)) . '</span>';
+}
+
+function i18n(string $key, array $opts = []): string
+{
+    $html = ' data-i18n="' . h($key) . '"';
+    if (isset($opts['count'])) {
+        $html .= ' data-i18n-count="' . (int) $opts['count'] . '"';
+    }
+    if (isset($opts['date'])) {
+        $html .= ' data-i18n-date="' . h((string) $opts['date']) . '"';
+    }
+    if (!empty($opts['vars']) && is_array($opts['vars'])) {
+        $json = json_encode($opts['vars'], JSON_UNESCAPED_UNICODE);
+        $html .= ' data-i18n-vars="' . h($json === false ? '{}' : $json) . '"';
+    }
+    return $html;
+}
+
+function i18n_placeholder(string $key): string
+{
+    return ' data-i18n-placeholder="' . h($key) . '"';
+}
+
+function i18n_aria(string $key, array $vars = []): string
+{
+    $html = ' data-i18n-aria="' . h($key) . '"';
+    if ($vars !== []) {
+        $json = json_encode($vars, JSON_UNESCAPED_UNICODE);
+        $html .= ' data-i18n-vars="' . h($json === false ? '{}' : $json) . '"';
+    }
+    return $html;
+}
+
+function i18n_confirm(string $key): string
+{
+    return ' data-i18n-confirm="' . h($key) . '"';
+}
+
+function lang_switch_html(): string
+{
+    return '<div class="lang-switch"><label class="sr-only" for="lang" data-i18n="lang.label">Language</label>'
+        . '<select id="lang" data-lang>'
+        . '<option value="en">English</option>'
+        . '<option value="es">Español</option>'
+        . '</select></div>';
+}
+
+function i18n_message_key(string $message): ?string
+{
+    static $map = [
+        'Enter a valid email address.' => 'err.email',
+        'Use at least 8 characters.' => 'err.passwordShort',
+        'That password is too long.' => 'err.passwordLong',
+        'Those passwords do not match.' => 'err.passwordMismatch',
+        'Enter your email and password.' => 'err.loginRequired',
+        'Those credentials do not match an account.' => 'err.credentials',
+        'Too many sign-in attempts. Wait 15 minutes and try again.' => 'err.throttled',
+        'This account is disabled. Ask a system admin to turn it back on.' => 'err.disabled',
+        'This restaurant account is not linked to a restaurant.' => 'err.unlinked',
+        'Enter your name (120 characters or fewer).' => 'err.yourName',
+        'An account with that email already exists.' => 'err.emailTaken',
+        'Another account already uses that email.' => 'err.emailUsed',
+        'The current password is not right.' => 'err.currentPassword',
+        'Enter a category name (120 characters or fewer).' => 'err.categoryName',
+        'Keep the description to 255 characters or fewer.' => 'err.categoryDescription',
+        'That category is not on this menu.' => 'err.categoryMissing',
+        'Enter a dish name (160 characters or fewer).' => 'err.dishName',
+        'Keep the description to 4000 characters or fewer.' => 'err.description',
+        'Enter a price.' => 'err.price',
+        'Enter a price like 12.50.' => 'err.priceFormat',
+        'Enter a price like 12.50, or leave it blank.' => 'err.priceOptional',
+        'Choose a category from this restaurant.' => 'err.categoryChoice',
+        'Enter the restaurant name (160 characters or fewer).' => 'err.restaurantName',
+        'Use lowercase letters, numbers, and hyphens only.' => 'err.slug',
+        'That public link is already used by another restaurant.' => 'err.slugTakenOther',
+        'That public link is already used.' => 'err.slugTaken',
+        'Keep the tagline to 200 characters or fewer.' => 'err.tagline',
+        'Keep the phone number to 40 characters or fewer.' => 'err.phone',
+        'Enter a valid public email, or leave it blank.' => 'err.publicEmail',
+        'Keep the address to 255 characters or fewer.' => 'err.address',
+        'Enter a full http:// or https:// address, or leave it blank.' => 'err.website',
+        'Enter a symbol such as $ or €.' => 'err.currency',
+        'Choose a color.' => 'err.color',
+        'Enter the owner name.' => 'err.ownerName',
+        'That email is already used.' => 'err.emailUsedShort',
+        'Enter a name (120 characters or fewer).' => 'err.userName',
+        'Choose a role.' => 'err.role',
+        'Choose the restaurant this admin will manage.' => 'err.restaurantChoice',
+        'Keep at least one active system admin.' => 'err.keepAdmin',
+        'Enter a title (160 characters or fewer).' => 'err.adTitle',
+        'Add an image.' => 'err.adImage',
+        'Upload folder is not valid.' => 'err.uploadFolder',
+        'The upload did not finish. Try again.' => 'err.uploadIncomplete',
+        'Use an image up to 5 MB.' => 'err.uploadSize',
+        'Use a JPG, PNG, WEBP, or GIF image.' => 'err.uploadType',
+        'That image is too large. Use one under 8000 pixels on each side.' => 'err.uploadPixels',
+        'The upload folder could not be created.' => 'err.uploadCreate',
+        'The image could not be saved.' => 'err.uploadSave',
+        'Account details saved.' => 'flash.savedAccount',
+        'Password updated.' => 'flash.passwordUpdated',
+        'Your account is ready. You can browse every published menu.' => 'flash.registered',
+        'The reset email could not be sent. Use a mailbox on this domain as the From address, or ask a system admin to set the password.' => 'flash.resetMailFailed',
+        'If an account uses that email, a reset link is ready and expires in one hour.' => 'flash.resetLocal',
+        'If an account uses that email, we sent a reset link. It expires in one hour.' => 'flash.resetSent',
+        'Your password is updated. Log in with the new one.' => 'flash.passwordResetLogin',
+        'That advertisement was not found.' => 'flash.adMissing',
+        'Advertisement saved.' => 'flash.adSaved',
+        'Advertisement added.' => 'flash.adAdded',
+        'Advertisement deleted.' => 'flash.adDeleted',
+        'Removed from the carousel.' => 'flash.adHidden',
+        'Showing in the carousel.' => 'flash.adShown',
+        'That user was not found.' => 'flash.userMissing',
+        'User deleted.' => 'flash.userDeleted',
+        'Password reset. Share the new password with that person.' => 'flash.userPassword',
+        'User saved.' => 'flash.userSaved',
+        'User created.' => 'flash.userCreated',
+        'That restaurant was not found.' => 'flash.restaurantMissing',
+        'Restaurant deleted, including its menu and owner accounts.' => 'flash.restaurantDeleted',
+        'Restaurant saved.' => 'flash.restaurantSaved',
+        'Restaurant created.' => 'flash.restaurantCreated',
+        'Add a category before adding dishes.' => 'flash.needCategory',
+        'That dish is not on this menu.' => 'flash.dishMissing',
+        'Dish saved.' => 'flash.dishSaved',
+        'Dish added.' => 'flash.dishAdded',
+        'Branding saved. The public link changed, so print a new QR code.' => 'flash.brandSavedLink',
+        'Branding saved.' => 'flash.brandSaved',
+        'Dish deleted.' => 'flash.dishDeleted',
+        'Category deleted.' => 'flash.categoryDeleted',
+        'Category saved.' => 'flash.categorySaved',
+        'Category added.' => 'flash.categoryAdded',
+        'PHP could not save the login session. Make the storage/sessions folder writable (permission 700) and try again.' => 'setup.session',
+        'Database settings are missing from config/app.php.' => 'setup.dbSettings',
+        'Could not connect to MySQL. Check that MariaDB is running and config/app.php matches your XAMPP account.' => 'setup.dbConnect',
+        'Could not connect to MySQL. Check that MariaDB is running and config/app.php matches your XAMPP account. Import sql/schema.sql to create it.' => 'setup.dbConnectHint',
+        'The webmenu tables are missing. Import sql/schema.sql, then reload this page.' => 'setup.tables',
+    ];
+    return $map[$message] ?? null;
+}
+
+function i18n_for_message(string $message): string
+{
+    if (preg_match('/^That file is larger than this server\'s upload limit \((.+)\)\. Use a smaller image, or raise that limit to at least 8M\.$/', $message, $match) === 1) {
+        return i18n('err.uploadLimit', ['vars' => ['limit' => $match[1]]]);
+    }
+    $key = i18n_message_key($message);
+    return $key === null ? '' : i18n($key);
+}
+
 function home_for(array $user): string
 {
     return match ($user['role'] ?? '') {
@@ -355,7 +522,8 @@ function field_error(array $errors, string $key): string
         return '';
     }
     $id = preg_replace('/[^a-z0-9_-]/i', '', $key) ?? 'field';
-    return '<p class="field-error" id="err-' . $id . '">' . h((string) $errors[$key]) . '</p>';
+    $message = (string) $errors[$key];
+    return '<p class="field-error" id="err-' . $id . '"' . i18n_for_message($message) . '>' . h($message) . '</p>';
 }
 
 function invalid_attr(array $errors, string $key): string

@@ -5,12 +5,12 @@ require_once __DIR__ . '/includes/bootstrap.php';
 
 $slug = strtolower(trim((string) ($_GET['slug'] ?? '')));
 if (!valid_slug($slug)) {
-    abort_page(404, 'Menu not found', 'That restaurant link does not match a menu.');
+    abort_page(404, 'Menu not found', 'That restaurant link does not match a menu.', 'page.menuMissing', 'err.menuMissing');
 }
 
 $restaurant = find_restaurant_by_slug($slug);
 if (!$restaurant) {
-    abort_page(404, 'Menu not found', 'That restaurant link does not match a menu.');
+    abort_page(404, 'Menu not found', 'That restaurant link does not match a menu.', 'page.menuMissing', 'err.menuMissing');
 }
 
 $user = current_user();
@@ -20,7 +20,7 @@ $canPreview = $user && (
     || ($user['role'] === 'restaurant_admin' && (int) $user['restaurant_id'] === (int) $restaurant['id'])
 );
 if (!$visible && !$canPreview) {
-    abort_page(404, 'Menu not found', 'That menu is not available.');
+    abort_page(404, 'Menu not found', 'That menu is not available.', 'page.menuMissing', 'err.menuUnavailable');
 }
 
 $sections = menu_sections((int) $restaurant['id'], (int) $restaurant['show_unavailable'] === 1);
@@ -35,8 +35,8 @@ render_header((string) $restaurant['name'], [
 ?>
 <?php if (!$sections): ?>
   <div class="empty">
-    <h2>The menu is being prepared</h2>
-    <p>Dishes will show up here once the restaurant publishes them.</p>
+    <h2 data-i18n="menu.preparing">The menu is being prepared</h2>
+    <p data-i18n="menu.preparingHelp">Dishes will show up here once the restaurant publishes them.</p>
   </div>
 <?php endif; ?>
 
@@ -66,7 +66,7 @@ render_header((string) $restaurant['name'], [
             <p class="dish-desc"><?= nl2br(h((string) $dish['description'])) ?></p>
           <?php endif; ?>
           <?php if (!$available): ?>
-            <p class="badge badge-off">Unavailable</p>
+            <p class="badge badge-off" data-i18n="menu.unavailable">Unavailable</p>
           <?php endif; ?>
         </div>
       </article>
@@ -78,6 +78,6 @@ render_header((string) $restaurant['name'], [
 $updated = strtotime((string) $restaurant['updated_at']);
 if ($updated !== false):
 ?>
-  <p class="menu-updated">Updated <?= h(date('M j, Y', $updated)) ?></p>
+  <p class="menu-updated"<?= i18n('menu.updated', ['date' => date('Y-m-d', $updated)]) ?>>Updated <?= h(date('M j, Y', $updated)) ?></p>
 <?php endif; ?>
 <?php render_footer(); ?>

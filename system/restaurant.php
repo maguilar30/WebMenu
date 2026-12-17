@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'INSERT INTO users (restaurant_id, role, name, email, password_hash) VALUES (?, \'restaurant_admin\', ?, ?, ?)'
             );
             $stmt->execute([(int) $restaurant['id'], $ownerName, $ownerEmail, password_hash($password, PASSWORD_DEFAULT)]);
-            flash('success', 'Restaurant admin created for ' . $ownerEmail . '. They can change the password after signing in.');
+            flash('success', 'Restaurant admin created for ' . $ownerEmail . '. They can change the password after signing in.', 'flash.ownerCreated', ['email' => $ownerEmail]);
             redirect(url('/system/restaurant.php?id=' . (int) $restaurant['id']));
         }
         $form['owner_name'] = $ownerName;
@@ -225,11 +225,11 @@ if ($restaurant) {
     $owners = $ownerStmt->fetchAll();
 }
 
-render_header($restaurant ? 'Edit restaurant' : 'Add restaurant', ['active' => 'restaurants']);
+render_header($restaurant ? 'Edit restaurant' : 'Add restaurant', ['active' => 'restaurants', 'i18n' => $restaurant ? 'restaurant.edit' : 'restaurant.add']);
 ?>
 <div class="page-head">
-  <h1><?= $restaurant ? h((string) $restaurant['name']) : 'Add restaurant' ?></h1>
-  <p>Suspending a restaurant hides it from guests even if the owner has published the menu.</p>
+  <h1<?= $restaurant ? '' : ' data-i18n="restaurant.add"' ?>><?= $restaurant ? h((string) $restaurant['name']) : 'Add restaurant' ?></h1>
+  <p data-i18n="restaurant.lead">Suspending a restaurant hides it from guests even if the owner has published the menu.</p>
 </div>
 
 <form method="post" enctype="multipart/form-data" class="card stack">
@@ -240,90 +240,90 @@ render_header($restaurant ? 'Edit restaurant' : 'Add restaurant', ['active' => '
   <?php endif; ?>
   <div class="form-grid">
     <div>
-      <label for="name">Name</label>
+      <label for="name" data-i18n="auth.name">Name</label>
       <input id="name" name="name" required maxlength="160" value="<?= h($form['name']) ?>"<?= invalid_attr($errors, 'name') ?>>
       <?= field_error($errors, 'name') ?>
     </div>
     <div>
-      <label for="slug">Public link</label>
-      <input id="slug" name="slug" maxlength="80" value="<?= h($form['slug']) ?>" placeholder="generated from the name if empty"<?= invalid_attr($errors, 'slug') ?>>
+      <label for="slug" data-i18n="brand.link">Public link</label>
+      <input id="slug" name="slug" maxlength="80" value="<?= h($form['slug']) ?>" data-i18n-placeholder="restaurant.slugPlaceholder" placeholder="generated from the name if empty"<?= invalid_attr($errors, 'slug') ?>>
       <?= field_error($errors, 'slug') ?>
     </div>
     <div class="wide">
-      <label for="tagline">Tagline</label>
+      <label for="tagline" data-i18n="brand.tagline">Tagline</label>
       <input id="tagline" name="tagline" maxlength="200" value="<?= h($form['tagline']) ?>">
     </div>
     <div class="wide">
-      <label for="description">Description</label>
+      <label for="description" data-i18n="brand.description">Description</label>
       <textarea id="description" name="description" maxlength="4000"><?= h($form['description']) ?></textarea>
     </div>
     <div>
-      <label for="phone">Phone</label>
+      <label for="phone" data-i18n="brand.phone">Phone</label>
       <input id="phone" name="phone" maxlength="40" value="<?= h($form['phone']) ?>">
     </div>
     <div>
-      <label for="public_email">Public email</label>
+      <label for="public_email" data-i18n="brand.email">Public email</label>
       <input id="public_email" name="public_email" type="email" maxlength="190" value="<?= h($form['public_email']) ?>"<?= invalid_attr($errors, 'public_email') ?>>
       <?= field_error($errors, 'public_email') ?>
     </div>
     <div class="wide">
-      <label for="address">Address</label>
+      <label for="address" data-i18n="brand.address">Address</label>
       <input id="address" name="address" maxlength="255" value="<?= h($form['address']) ?>">
     </div>
     <div>
-      <label for="website">Website</label>
+      <label for="website" data-i18n="brand.website">Website</label>
       <input id="website" name="website" type="url" maxlength="255" value="<?= h($form['website']) ?>"<?= invalid_attr($errors, 'website') ?>>
       <?= field_error($errors, 'website') ?>
     </div>
     <div>
-      <label for="currency_symbol">Currency symbol</label>
+      <label for="currency_symbol" data-i18n="brand.currency">Currency symbol</label>
       <input id="currency_symbol" name="currency_symbol" maxlength="8" value="<?= h($form['currency_symbol']) ?>"<?= invalid_attr($errors, 'currency_symbol') ?>>
       <?= field_error($errors, 'currency_symbol') ?>
     </div>
     <div>
-      <label for="primary_color">Brand color</label>
+      <label for="primary_color" data-i18n="brand.color">Brand color</label>
       <input id="primary_color" name="primary_color" type="color" value="<?= h(valid_hex_color($form['primary_color']) ? $form['primary_color'] : '#9a3412') ?>">
     </div>
     <div class="checkline">
       <input id="show_unavailable" name="show_unavailable" type="checkbox" value="1"<?= checked((bool) $form['show_unavailable']) ?>>
-      <label for="show_unavailable">Show unavailable dishes</label>
+      <label for="show_unavailable" data-i18n="restaurant.showOff">Show unavailable dishes</label>
     </div>
     <div class="checkline">
       <input id="is_published" name="is_published" type="checkbox" value="1"<?= checked((bool) $form['is_published']) ?>>
-      <label for="is_published">Published by the restaurant</label>
+      <label for="is_published" data-i18n="restaurant.published">Published by the restaurant</label>
     </div>
     <div class="checkline">
       <input id="is_active" name="is_active" type="checkbox" value="1"<?= checked((bool) $form['is_active']) ?>>
-      <label for="is_active">Active on the platform</label>
+      <label for="is_active" data-i18n="restaurant.active">Active on the platform</label>
     </div>
     <div class="wide">
-      <label for="logo">Logo</label>
+      <label for="logo" data-i18n="brand.logo">Logo</label>
       <input id="logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
       <?php if ($restaurant && !empty($restaurant['logo_path'])): ?>
         <div class="logo-row">
           <img class="media-preview" src="<?= h(upload_url((string) $restaurant['logo_path'])) ?>" alt="">
-          <label class="checkline" for="remove_logo"><input id="remove_logo" name="remove_logo" type="checkbox" value="1"> Remove logo</label>
+          <label class="checkline" for="remove_logo"><input id="remove_logo" name="remove_logo" type="checkbox" value="1"> <span data-i18n="brand.removeLogo">Remove logo</span></label>
         </div>
       <?php endif; ?>
     </div>
   </div>
   <?php if (!$restaurant): ?>
     <fieldset>
-      <legend>First restaurant admin</legend>
-      <p class="help">Optional. Leave blank to add the owner later. Tell them the password so they can sign in and change it.</p>
+      <legend data-i18n="restaurant.firstAdmin">First restaurant admin</legend>
+      <p class="help" data-i18n="restaurant.firstAdminHelp">Optional. Leave blank to add the owner later. Tell them the password so they can sign in and change it.</p>
       <div class="form-grid">
         <div>
-          <label for="owner_name">Name</label>
+          <label for="owner_name" data-i18n="auth.name">Name</label>
           <input id="owner_name" name="owner_name" maxlength="120" value="<?= h($form['owner_name']) ?>"<?= invalid_attr($errors, 'owner_name') ?>>
           <?= field_error($errors, 'owner_name') ?>
         </div>
         <div>
-          <label for="owner_email">Email</label>
+          <label for="owner_email" data-i18n="auth.email">Email</label>
           <input id="owner_email" name="owner_email" type="email" maxlength="190" value="<?= h($form['owner_email']) ?>"<?= invalid_attr($errors, 'owner_email') ?>>
           <?= field_error($errors, 'owner_email') ?>
         </div>
         <div>
-          <label for="owner_password">Temporary password</label>
+          <label for="owner_password" data-i18n="restaurant.tempPassword">Temporary password</label>
           <input id="owner_password" name="owner_password" type="password" autocomplete="new-password"<?= invalid_attr($errors, 'owner_password') ?>>
           <?= field_error($errors, 'owner_password') ?>
         </div>
@@ -331,26 +331,26 @@ render_header($restaurant ? 'Edit restaurant' : 'Add restaurant', ['active' => '
     </fieldset>
   <?php endif; ?>
   <div class="btn-row">
-    <button class="btn btn-primary" type="submit"><?= $restaurant ? 'Save restaurant' : 'Create restaurant' ?></button>
-    <a class="btn btn-secondary" href="<?= h(url('/system/restaurants.php')) ?>">Back</a>
+    <button class="btn btn-primary" type="submit" data-i18n="<?= $restaurant ? 'restaurant.save' : 'restaurant.create' ?>"><?= $restaurant ? 'Save restaurant' : 'Create restaurant' ?></button>
+    <a class="btn btn-secondary" href="<?= h(url('/system/restaurants.php')) ?>" data-i18n="nav.back">Back</a>
   </div>
 </form>
 
 <?php if ($restaurant): ?>
   <section class="card stack">
-    <h2>Restaurant admins</h2>
+    <h2 data-i18n="restaurant.admins">Restaurant admins</h2>
     <?php if ($owners): ?>
       <ul>
         <?php foreach ($owners as $owner): ?>
           <li>
             <a href="<?= h(url('/system/user.php?id=' . (int) $owner['id'])) ?>"><?= h((string) $owner['name']) ?></a>
             · <?= h((string) $owner['email']) ?>
-            · <?= (int) $owner['is_active'] === 1 ? 'Active' : 'Disabled' ?>
+            · <?= (int) $owner['is_active'] === 1 ? '<span data-i18n="status.active">Active</span>' : '<span data-i18n="status.disabled">Disabled</span>' ?>
           </li>
         <?php endforeach; ?>
       </ul>
     <?php else: ?>
-      <p class="help">No owner account yet.</p>
+      <p class="help" data-i18n="restaurant.noOwner">No owner account yet.</p>
     <?php endif; ?>
     <form method="post" class="stack">
       <?= csrf_field() ?>
@@ -358,30 +358,30 @@ render_header($restaurant ? 'Edit restaurant' : 'Add restaurant', ['active' => '
       <input type="hidden" name="id" value="<?= (int) $restaurant['id'] ?>">
       <div class="form-grid">
         <div>
-          <label for="new_owner_name">Name</label>
+          <label for="new_owner_name" data-i18n="auth.name">Name</label>
           <input id="new_owner_name" name="owner_name" maxlength="120" value="<?= h($adminErrors ? $form['owner_name'] : '') ?>"<?= invalid_attr($adminErrors, 'owner_name') ?>>
           <?= field_error($adminErrors, 'owner_name') ?>
         </div>
         <div>
-          <label for="new_owner_email">Email</label>
+          <label for="new_owner_email" data-i18n="auth.email">Email</label>
           <input id="new_owner_email" name="owner_email" type="email" maxlength="190" value="<?= h($adminErrors ? $form['owner_email'] : '') ?>"<?= invalid_attr($adminErrors, 'owner_email') ?>>
           <?= field_error($adminErrors, 'owner_email') ?>
         </div>
         <div>
-          <label for="new_owner_password">Temporary password</label>
+          <label for="new_owner_password" data-i18n="restaurant.tempPassword">Temporary password</label>
           <input id="new_owner_password" name="owner_password" type="password" autocomplete="new-password"<?= invalid_attr($adminErrors, 'owner_password') ?>>
           <?= field_error($adminErrors, 'owner_password') ?>
         </div>
       </div>
-      <button class="btn btn-secondary" type="submit">Add restaurant admin</button>
+      <button class="btn btn-secondary" type="submit" data-i18n="restaurant.addAdmin">Add restaurant admin</button>
     </form>
   </section>
 
-  <form method="post" onsubmit="return confirm('Delete this restaurant, its menu, and its owner accounts?')">
+  <form method="post"<?= i18n_confirm('confirm.deleteRestaurant') ?>>
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="delete">
     <input type="hidden" name="id" value="<?= (int) $restaurant['id'] ?>">
-    <button class="btn btn-danger" type="submit">Delete restaurant</button>
+    <button class="btn btn-danger" type="submit" data-i18n="restaurant.delete">Delete restaurant</button>
   </form>
 <?php endif; ?>
 <?php render_footer(); ?>

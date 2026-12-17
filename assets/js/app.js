@@ -74,9 +74,10 @@
       if (!target) return;
       var text = target.value || target.textContent || "";
       var done = function () {
-        var previous = btn.textContent;
-        btn.textContent = "Copied";
-        setTimeout(function () { btn.textContent = previous; }, 1600);
+        btn.textContent = window.WebMenuI18n ? WebMenuI18n.t("action.copied") : "Copied";
+        setTimeout(function () {
+          if (window.WebMenuI18n) WebMenuI18n.apply(btn);
+        }, 1600);
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(done).catch(function () {

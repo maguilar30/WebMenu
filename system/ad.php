@@ -81,11 +81,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-render_header($ad ? 'Edit advertisement' : 'Add advertisement', ['active' => 'ads']);
+render_header($ad ? 'Edit advertisement' : 'Add advertisement', ['active' => 'ads', 'i18n' => $ad ? 'ad.edit' : 'ad.add']);
 ?>
 <div class="page-head">
-  <h1><?= $ad ? 'Edit advertisement' : 'Add advertisement' ?></h1>
-  <p>Shown in the homepage carousel when “Show in the carousel” is on. Leave the price blank to hide it.</p>
+  <h1 data-i18n="<?= $ad ? 'ad.edit' : 'ad.add' ?>"><?= $ad ? 'Edit advertisement' : 'Add advertisement' ?></h1>
+  <p data-i18n="ad.lead">Shown in the homepage carousel when “Show in the carousel” is on. Leave the price blank to hide it.</p>
 </div>
 <form method="post" enctype="multipart/form-data" class="card stack">
   <?= csrf_field() ?>
@@ -94,24 +94,24 @@ render_header($ad ? 'Edit advertisement' : 'Add advertisement', ['active' => 'ad
   <?php endif; ?>
   <div class="form-grid">
     <div>
-      <label for="title">Title</label>
+      <label for="title" data-i18n="ad.title">Title</label>
       <input id="title" name="title" required maxlength="160" value="<?= h($form['title']) ?>"<?= invalid_attr($errors, 'title') ?>>
       <?= field_error($errors, 'title') ?>
     </div>
     <div>
-      <label for="price">Price</label>
-      <input id="price" name="price" inputmode="decimal" value="<?= h($form['price']) ?>" placeholder="Optional"<?= invalid_attr($errors, 'price') ?>>
+      <label for="price" data-i18n="ad.price">Price</label>
+      <input id="price" name="price" inputmode="decimal" value="<?= h($form['price']) ?>" data-i18n-placeholder="ad.optional" placeholder="Optional"<?= invalid_attr($errors, 'price') ?>>
       <?= field_error($errors, 'price') ?>
     </div>
     <div class="wide">
-      <label for="description">Description</label>
+      <label for="description" data-i18n="ad.description">Description</label>
       <textarea id="description" name="description" maxlength="4000"<?= invalid_attr($errors, 'description') ?>><?= h($form['description']) ?></textarea>
       <?= field_error($errors, 'description') ?>
     </div>
     <div class="wide">
-      <label for="image">Image</label>
+      <label for="image" data-i18n="ad.image">Image</label>
       <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-preview="#image-preview"<?= $ad ? '' : ' required' ?>>
-      <p class="help">JPG, PNG, WEBP, or GIF up to 5 MB. A wide photo fills the carousel card.</p>
+      <p class="help" data-i18n="ad.imageHelp">JPG, PNG, WEBP, or GIF up to 5 MB. A wide photo fills the carousel card.</p>
       <?= field_error($errors, 'image') ?>
       <?php if ($ad): ?>
         <img id="image-preview" class="media-preview" src="<?= h(upload_url((string) $ad['image_path'])) ?>" alt="">
@@ -121,12 +121,12 @@ render_header($ad ? 'Edit advertisement' : 'Add advertisement', ['active' => 'ad
     </div>
     <div class="checkline wide">
       <input id="is_active" name="is_active" type="checkbox" value="1"<?= checked((bool) $form['is_active']) ?>>
-      <label for="is_active">Show in the carousel</label>
+      <label for="is_active" data-i18n="ad.show">Show in the carousel</label>
     </div>
   </div>
   <div class="btn-row">
-    <button class="btn btn-primary" type="submit"><?= $ad ? 'Save advertisement' : 'Add advertisement' ?></button>
-    <a class="btn btn-secondary" href="<?= h(url('/system/ads.php')) ?>">Cancel</a>
+    <button class="btn btn-primary" type="submit" data-i18n="<?= $ad ? 'ad.save' : 'ad.add' ?>"><?= $ad ? 'Save advertisement' : 'Add advertisement' ?></button>
+    <a class="btn btn-secondary" href="<?= h(url('/system/ads.php')) ?>" data-i18n="nav.cancel">Cancel</a>
   </div>
 </form>
 <?php render_footer(); ?>

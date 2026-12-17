@@ -122,11 +122,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-render_header($target ? 'Edit user' : 'Add user', ['active' => 'users']);
+render_header($target ? 'Edit user' : 'Add user', ['active' => 'users', 'i18n' => $target ? 'user.edit' : 'user.add']);
 ?>
 <div class="page-head">
-  <h1><?= $target ? h((string) $target['name']) : 'Add user' ?></h1>
-  <p>Resetting a password here replaces it immediately. The person can change it again from their account page.</p>
+  <h1<?= $target ? '' : ' data-i18n="user.add"' ?>><?= $target ? h((string) $target['name']) : 'Add user' ?></h1>
+  <p data-i18n="user.lead">Resetting a password here replaces it immediately. The person can change it again from their account page.</p>
 </div>
 
 <form method="post" class="card stack">
@@ -137,50 +137,50 @@ render_header($target ? 'Edit user' : 'Add user', ['active' => 'users']);
   <?php endif; ?>
   <div class="form-grid">
     <div>
-      <label for="name">Name</label>
+      <label for="name" data-i18n="auth.name">Name</label>
       <input id="name" name="name" required maxlength="120" value="<?= h($form['name']) ?>"<?= invalid_attr($errors, 'name') ?>>
       <?= field_error($errors, 'name') ?>
     </div>
     <div>
-      <label for="email">Email</label>
+      <label for="email" data-i18n="auth.email">Email</label>
       <input id="email" name="email" type="email" required maxlength="190" value="<?= h($form['email']) ?>"<?= invalid_attr($errors, 'email') ?>>
       <?= field_error($errors, 'email') ?>
     </div>
     <div>
-      <label for="role">Role</label>
+      <label for="role" data-i18n="users.role">Role</label>
       <select id="role" name="role"<?= invalid_attr($errors, 'role') ?>>
         <?php foreach (['system_admin' => 'System admin', 'restaurant_admin' => 'Restaurant admin', 'user' => 'Registered user'] as $value => $label): ?>
-          <option value="<?= h($value) ?>"<?= selected($form['role'] === $value) ?>><?= h($label) ?></option>
+          <option value="<?= h($value) ?>" data-i18n="<?= h(role_key($value)) ?>"<?= selected($form['role'] === $value) ?>><?= h($label) ?></option>
         <?php endforeach; ?>
       </select>
       <?= field_error($errors, 'role') ?>
     </div>
     <div>
-      <label for="restaurant_id">Restaurant</label>
+      <label for="restaurant_id" data-i18n="user.restaurant">Restaurant</label>
       <select id="restaurant_id" name="restaurant_id"<?= invalid_attr($errors, 'restaurant_id') ?>>
-        <option value="0">None</option>
+        <option value="0" data-i18n="user.none">None</option>
         <?php foreach ($restaurantRows as $row): ?>
           <option value="<?= (int) $row['id'] ?>"<?= selected((string) $row['id'] === (string) $form['restaurant_id']) ?>><?= h((string) $row['name']) ?></option>
         <?php endforeach; ?>
       </select>
-      <p class="help">Required for a restaurant admin. Ignored for the other roles.</p>
+      <p class="help" data-i18n="user.restaurantHelp">Required for a restaurant admin. Ignored for the other roles.</p>
       <?= field_error($errors, 'restaurant_id') ?>
     </div>
     <?php if (!$target): ?>
       <div>
-        <label for="password">Password</label>
+        <label for="password" data-i18n="auth.password">Password</label>
         <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8"<?= invalid_attr($errors, 'password') ?>>
         <?= field_error($errors, 'password') ?>
       </div>
     <?php endif; ?>
     <div class="checkline">
       <input id="is_active" name="is_active" type="checkbox" value="1"<?= checked((bool) $form['is_active']) ?>>
-      <label for="is_active">Account can sign in</label>
+      <label for="is_active" data-i18n="user.canSignIn">Account can sign in</label>
     </div>
   </div>
   <div class="btn-row">
-    <button class="btn btn-primary" type="submit"><?= $target ? 'Save user' : 'Create user' ?></button>
-    <a class="btn btn-secondary" href="<?= h(url('/system/users.php')) ?>">Back</a>
+    <button class="btn btn-primary" type="submit" data-i18n="<?= $target ? 'user.save' : 'user.create' ?>"><?= $target ? 'Save user' : 'Create user' ?></button>
+    <a class="btn btn-secondary" href="<?= h(url('/system/users.php')) ?>" data-i18n="nav.back">Back</a>
   </div>
 </form>
 
@@ -189,27 +189,27 @@ render_header($target ? 'Edit user' : 'Add user', ['active' => 'users']);
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="password">
     <input type="hidden" name="id" value="<?= (int) $target['id'] ?>">
-    <h2>Reset password</h2>
+    <h2 data-i18n="user.reset">Reset password</h2>
     <div class="form-grid">
       <div>
-        <label for="new_password">New password</label>
+        <label for="new_password" data-i18n="auth.newPasswordLabel">New password</label>
         <input id="new_password" name="password" type="password" autocomplete="new-password" required minlength="8"<?= invalid_attr($passwordErrors, 'password') ?>>
         <?= field_error($passwordErrors, 'password') ?>
       </div>
       <div>
-        <label for="confirm">Confirm password</label>
+        <label for="confirm" data-i18n="auth.confirm">Confirm password</label>
         <input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="8"<?= invalid_attr($passwordErrors, 'confirm') ?>>
         <?= field_error($passwordErrors, 'confirm') ?>
       </div>
     </div>
-    <button class="btn btn-secondary" type="submit">Set password</button>
+    <button class="btn btn-secondary" type="submit" data-i18n="user.setPassword">Set password</button>
   </form>
 
-  <form method="post" onsubmit="return confirm('Delete this user?')">
+  <form method="post"<?= i18n_confirm('confirm.deleteUser') ?>>
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="delete">
     <input type="hidden" name="id" value="<?= (int) $target['id'] ?>">
-    <button class="btn btn-danger" type="submit">Delete user</button>
+    <button class="btn btn-danger" type="submit" data-i18n="user.delete">Delete user</button>
   </form>
 <?php endif; ?>
 <?php render_footer(); ?>

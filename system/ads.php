@@ -70,46 +70,46 @@ $stmt = db()->prepare($sql);
 $stmt->execute($params);
 $ads = $stmt->fetchAll();
 
-render_header('Advertising', ['active' => 'ads']);
+render_header('Advertising', ['active' => 'ads', 'i18n' => 'nav.advertising']);
 ?>
 <div class="page-head">
-  <h1>Advertising</h1>
-  <p>Active items appear in the carousel at the top of the public homepage. Price can be left blank.</p>
+  <h1 data-i18n="nav.advertising">Advertising</h1>
+  <p data-i18n="ads.lead">Active items appear in the carousel at the top of the public homepage. Price can be left blank.</p>
 </div>
-<p class="btn-row"><a class="btn btn-primary" href="<?= h(url('/system/ad.php')) ?>">Add advertisement</a></p>
+<p class="btn-row"><a class="btn btn-primary" href="<?= h(url('/system/ad.php')) ?>" data-i18n="ads.add">Add advertisement</a></p>
 <form class="search-bar" method="get">
-  <label class="sr-only" for="q">Search advertisements</label>
-  <input id="q" name="q" value="<?= h($q) ?>" placeholder="Search title or description" maxlength="80">
-  <label class="sr-only" for="status">Carousel</label>
+  <label class="sr-only" for="q" data-i18n="ads.search">Search advertisements</label>
+  <input id="q" name="q" value="<?= h($q) ?>" data-i18n-placeholder="ads.searchPlaceholder" placeholder="Search title or description" maxlength="80">
+  <label class="sr-only" for="status" data-i18n="ads.carousel">Carousel</label>
   <select id="status" name="status">
-    <option value=""<?= selected($status === '') ?>>All items</option>
-    <option value="active"<?= selected($status === 'active') ?>>In the carousel</option>
-    <option value="inactive"<?= selected($status === 'inactive') ?>>Hidden</option>
+    <option value="" data-i18n="ads.all"<?= selected($status === '') ?>>All items</option>
+    <option value="active" data-i18n="ads.inCarousel"<?= selected($status === 'active') ?>>In the carousel</option>
+    <option value="inactive" data-i18n="status.hidden"<?= selected($status === 'inactive') ?>>Hidden</option>
   </select>
-  <label class="sr-only" for="priced">Price</label>
+  <label class="sr-only" for="priced" data-i18n="ads.price">Price</label>
   <select id="priced" name="priced">
-    <option value=""<?= selected($priced === '') ?>>Any price</option>
-    <option value="yes"<?= selected($priced === 'yes') ?>>Has a price</option>
-    <option value="no"<?= selected($priced === 'no') ?>>No price</option>
+    <option value="" data-i18n="ads.anyPrice"<?= selected($priced === '') ?>>Any price</option>
+    <option value="yes" data-i18n="ads.hasPrice"<?= selected($priced === 'yes') ?>>Has a price</option>
+    <option value="no" data-i18n="ads.noPrice"<?= selected($priced === 'no') ?>>No price</option>
   </select>
-  <button class="btn btn-primary" type="submit">Filter</button>
+  <button class="btn btn-primary" type="submit" data-i18n="nav.filter">Filter</button>
 </form>
 
 <?php if (!$ads): ?>
   <div class="empty">
-    <h2>No advertisements match</h2>
-    <p>Clear the filters, or add an item for the homepage carousel.</p>
+    <h2 data-i18n="ads.emptyTitle">No advertisements match</h2>
+    <p data-i18n="ads.emptyHelp">Clear the filters, or add an item for the homepage carousel.</p>
   </div>
 <?php else: ?>
   <div class="card table-wrap">
     <table class="data-table">
       <thead>
         <tr>
-          <th>Image</th>
-          <th>Advertisement</th>
-          <th>Price</th>
-          <th>Carousel</th>
-          <th>Actions</th>
+          <th data-i18n="ads.image">Image</th>
+          <th data-i18n="ads.ad">Advertisement</th>
+          <th data-i18n="ads.price">Price</th>
+          <th data-i18n="ads.carousel">Carousel</th>
+          <th data-i18n="categories.actions">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -123,27 +123,27 @@ render_header('Advertising', ['active' => 'ads']);
               <?php endif; ?>
             </td>
             <td><?= $ad['price'] === null ? '—' : h(money('$', $ad['price'])) ?></td>
-            <td><?= (int) $ad['is_active'] === 1 ? '<span class="badge badge-ok">Showing</span>' : '<span class="badge badge-off">Hidden</span>' ?></td>
+            <td><?= (int) $ad['is_active'] === 1 ? '<span class="badge badge-ok" data-i18n="ads.showing">Showing</span>' : '<span class="badge badge-off" data-i18n="status.hidden">Hidden</span>' ?></td>
             <td class="table-actions">
-              <a class="btn btn-small btn-secondary" href="<?= h(url('/system/ad.php?id=' . (int) $ad['id'])) ?>">Edit</a>
+              <a class="btn btn-small btn-secondary" href="<?= h(url('/system/ad.php?id=' . (int) $ad['id'])) ?>" data-i18n="nav.edit">Edit</a>
               <form method="post">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="move">
                 <input type="hidden" name="id" value="<?= (int) $ad['id'] ?>">
-                <button class="btn btn-small btn-secondary" name="direction" value="up" type="submit">Up</button>
-                <button class="btn btn-small btn-secondary" name="direction" value="down" type="submit">Down</button>
+                <button class="btn btn-small btn-secondary" name="direction" value="up" type="submit" data-i18n="nav.up">Up</button>
+                <button class="btn btn-small btn-secondary" name="direction" value="down" type="submit" data-i18n="nav.down">Down</button>
               </form>
               <form method="post">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="toggle">
                 <input type="hidden" name="id" value="<?= (int) $ad['id'] ?>">
-                <button class="btn btn-small btn-secondary" type="submit"><?= (int) $ad['is_active'] === 1 ? 'Hide' : 'Show' ?></button>
+                <button class="btn btn-small btn-secondary" type="submit" data-i18n="<?= (int) $ad['is_active'] === 1 ? 'nav.hide' : 'nav.show' ?>"><?= (int) $ad['is_active'] === 1 ? 'Hide' : 'Show' ?></button>
               </form>
-              <form method="post" onsubmit="return confirm('Delete this advertisement?')">
+              <form method="post"<?= i18n_confirm('confirm.deleteAd') ?>>
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="delete">
                 <input type="hidden" name="id" value="<?= (int) $ad['id'] ?>">
-                <button class="btn btn-small btn-danger" type="submit">Delete</button>
+                <button class="btn btn-small btn-danger" type="submit" data-i18n="nav.delete">Delete</button>
               </form>
             </td>
           </tr>

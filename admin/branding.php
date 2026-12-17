@@ -126,90 +126,90 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-render_header('Branding', ['active' => 'branding']);
+render_header('Branding', ['active' => 'branding', 'i18n' => 'nav.branding']);
 ?>
 <div class="page-head">
-  <h1>Branding</h1>
-  <p>This is what guests see at the top of the menu, plus the link printed on the QR card.</p>
+  <h1 data-i18n="nav.branding">Branding</h1>
+  <p data-i18n="brand.lead">This is what guests see at the top of the menu, plus the link printed on the QR card.</p>
 </div>
 
 <form method="post" enctype="multipart/form-data" class="card stack">
   <?= csrf_field() ?>
   <div class="form-grid">
     <div>
-      <label for="name">Restaurant name</label>
+      <label for="name" data-i18n="brand.name">Restaurant name</label>
       <input id="name" name="name" required maxlength="160" value="<?= h($form['name']) ?>"<?= invalid_attr($errors, 'name') ?>>
       <?= field_error($errors, 'name') ?>
     </div>
     <div>
-      <label for="slug">Public link</label>
+      <label for="slug" data-i18n="brand.link">Public link</label>
       <input id="slug" name="slug" required maxlength="80" value="<?= h($form['slug']) ?>"<?= invalid_attr($errors, 'slug') ?>>
       <p class="help"><?= h(absolute_url(menu_path($form['slug'] !== '' ? $form['slug'] : 'your-restaurant'))) ?></p>
       <?= field_error($errors, 'slug') ?>
     </div>
     <div class="wide">
-      <label for="tagline">Tagline</label>
+      <label for="tagline" data-i18n="brand.tagline">Tagline</label>
       <input id="tagline" name="tagline" maxlength="200" value="<?= h($form['tagline']) ?>"<?= invalid_attr($errors, 'tagline') ?>>
       <?= field_error($errors, 'tagline') ?>
     </div>
     <div class="wide">
-      <label for="description">Description</label>
+      <label for="description" data-i18n="brand.description">Description</label>
       <textarea id="description" name="description" maxlength="4000"><?= h($form['description']) ?></textarea>
       <?= field_error($errors, 'description') ?>
     </div>
     <div>
-      <label for="phone">Phone</label>
+      <label for="phone" data-i18n="brand.phone">Phone</label>
       <input id="phone" name="phone" maxlength="40" value="<?= h($form['phone']) ?>"<?= invalid_attr($errors, 'phone') ?>>
       <?= field_error($errors, 'phone') ?>
     </div>
     <div>
-      <label for="public_email">Public email</label>
+      <label for="public_email" data-i18n="brand.email">Public email</label>
       <input id="public_email" name="public_email" type="email" maxlength="190" value="<?= h($form['public_email']) ?>"<?= invalid_attr($errors, 'public_email') ?>>
       <?= field_error($errors, 'public_email') ?>
     </div>
     <div class="wide">
-      <label for="address">Address</label>
+      <label for="address" data-i18n="brand.address">Address</label>
       <input id="address" name="address" maxlength="255" value="<?= h($form['address']) ?>"<?= invalid_attr($errors, 'address') ?>>
       <?= field_error($errors, 'address') ?>
     </div>
     <div>
-      <label for="website">Website</label>
+      <label for="website" data-i18n="brand.website">Website</label>
       <input id="website" name="website" type="url" maxlength="255" placeholder="https://" value="<?= h($form['website']) ?>"<?= invalid_attr($errors, 'website') ?>>
       <?= field_error($errors, 'website') ?>
     </div>
     <div>
-      <label for="currency_symbol">Currency symbol</label>
+      <label for="currency_symbol" data-i18n="brand.currency">Currency symbol</label>
       <input id="currency_symbol" name="currency_symbol" maxlength="8" value="<?= h($form['currency_symbol']) ?>"<?= invalid_attr($errors, 'currency_symbol') ?>>
       <?= field_error($errors, 'currency_symbol') ?>
     </div>
     <div>
-      <label for="primary_color">Brand color</label>
+      <label for="primary_color" data-i18n="brand.color">Brand color</label>
       <input id="primary_color" name="primary_color" type="color" value="<?= h(valid_hex_color($form['primary_color']) ? $form['primary_color'] : '#9a3412') ?>">
       <?= field_error($errors, 'primary_color') ?>
     </div>
     <div class="checkline">
       <input id="show_unavailable" name="show_unavailable" type="checkbox" value="1"<?= checked($form['show_unavailable']) ?>>
-      <label for="show_unavailable">Show unavailable dishes, marked as unavailable</label>
+      <label for="show_unavailable" data-i18n="brand.showOff">Show unavailable dishes, marked as unavailable</label>
     </div>
     <div class="checkline">
       <input id="is_published" name="is_published" type="checkbox" value="1"<?= checked($form['is_published']) ?>>
-      <label for="is_published">Publish this menu for guests</label>
+      <label for="is_published" data-i18n="brand.publish">Publish this menu for guests</label>
     </div>
     <div class="wide">
-      <label for="logo">Logo</label>
+      <label for="logo" data-i18n="brand.logo">Logo</label>
       <input id="logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-preview="#logo-preview">
-      <p class="help">Square images look best. JPG, PNG, WEBP, or GIF up to 5 MB.</p>
+      <p class="help" data-i18n="brand.logoHelp">Square images look best. JPG, PNG, WEBP, or GIF up to 5 MB.</p>
       <?= field_error($errors, 'logo') ?>
       <?php if (!empty($restaurant['logo_path']) && $restaurant['logo_path'] === ($form ? ($restaurant['logo_path']) : null)): ?>
         <div class="logo-row">
           <img id="logo-preview" class="media-preview" src="<?= h(upload_url((string) $restaurant['logo_path'])) ?>" alt="">
-          <label class="checkline" for="remove_logo"><input id="remove_logo" name="remove_logo" type="checkbox" value="1"> Remove logo</label>
+          <label class="checkline" for="remove_logo"><input id="remove_logo" name="remove_logo" type="checkbox" value="1"> <span data-i18n="brand.removeLogo">Remove logo</span></label>
         </div>
       <?php else: ?>
         <img id="logo-preview" class="media-preview" alt="" hidden>
       <?php endif; ?>
     </div>
   </div>
-  <button class="btn btn-primary" type="submit">Save branding</button>
+  <button class="btn btn-primary" type="submit" data-i18n="brand.save">Save branding</button>
 </form>
 <?php render_footer(); ?>

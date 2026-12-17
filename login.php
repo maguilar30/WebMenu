@@ -28,16 +28,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-render_header('Log in', ['active' => 'login', 'narrow' => true, 'noindex' => true]);
+render_header('Log in', ['active' => 'login', 'narrow' => true, 'noindex' => true, 'i18n' => 'auth.login']);
 ?>
 <div class="auth-card stack">
   <div>
-    <p class="kicker">Welcome back</p>
-    <h1>Log in</h1>
-    <p class="help">Restaurant owners, system admins, and registered guests all sign in here.</p>
+    <p class="kicker" data-i18n="auth.welcome">Welcome back</p>
+    <h1 data-i18n="auth.login">Log in</h1>
+    <p class="help" data-i18n="auth.loginHelp">Restaurant owners, system admins, and registered guests all sign in here.</p>
   </div>
   <?php if (!empty($errors['form'])): ?>
-    <div class="alert alert-error" role="alert"><?= h($errors['form']) ?></div>
+    <div class="alert alert-error" role="alert"<?= i18n_for_message((string) $errors['form']) ?>><?= h($errors['form']) ?></div>
   <?php endif; ?>
   <form method="post" class="stack" action="<?= h(url('/login.php')) ?>">
     <?= csrf_field() ?>
@@ -45,18 +45,18 @@ render_header('Log in', ['active' => 'login', 'narrow' => true, 'noindex' => tru
       <input type="hidden" name="next" value="<?= h($next) ?>">
     <?php endif; ?>
     <div>
-      <label for="email">Email</label>
+      <label for="email" data-i18n="auth.email">Email</label>
       <input id="email" name="email" type="email" autocomplete="username" required maxlength="190" value="<?= h($email) ?>">
     </div>
     <div>
-      <label for="password">Password</label>
+      <label for="password" data-i18n="auth.password">Password</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required>
     </div>
     <div class="btn-row">
-      <button class="btn btn-primary" type="submit">Log in</button>
-      <a href="<?= h(url('/forgot-password.php')) ?>">Forgot password</a>
+      <button class="btn btn-primary" type="submit" data-i18n="auth.login">Log in</button>
+      <a href="<?= h(url('/forgot-password.php')) ?>" data-i18n="auth.forgot">Forgot password</a>
     </div>
   </form>
-  <p class="help">New here? <a href="<?= h(url('/register.php')) ?>">Create a guest account</a>. You can also browse menus without one.</p>
+  <p class="help"><span data-i18n="auth.newHere">New here?</span> <a href="<?= h(url('/register.php')) ?>" data-i18n="auth.createGuest">Create a guest account</a>. <span data-i18n="auth.browse">You can also browse menus without one.</span></p>
 </div>
 <?php render_footer(); ?>

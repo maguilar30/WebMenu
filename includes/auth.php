@@ -140,7 +140,7 @@ function require_role(string ...$roles): array
 {
     $user = require_login();
     if (!in_array($user['role'], $roles, true)) {
-        abort_page(403, 'Not available', 'Your account cannot open this page.');
+        abort_page(403, 'Not available', 'Your account cannot open this page.', 'page.notAvailable', 'err.notAvailable');
     }
     return $user;
 }
@@ -154,7 +154,7 @@ function require_restaurant_admin(): array
     $restaurantId = (int) ($user['restaurant_id'] ?? 0);
     $restaurant = $restaurantId > 0 ? find_restaurant($restaurantId) : null;
     if (!$restaurant) {
-        abort_page(403, 'No restaurant', 'This account is not assigned to a restaurant.');
+        abort_page(403, 'No restaurant', 'This account is not assigned to a restaurant.', 'page.noRestaurant', 'err.noRestaurant');
     }
     return [$user, $restaurant];
 }

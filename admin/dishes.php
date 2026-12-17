@@ -41,39 +41,39 @@ foreach ($dishStmt->fetchAll() as $dish) {
 }
 $symbol = (string) ($restaurant['currency_symbol'] ?: '$');
 
-render_header('Dishes', ['active' => 'dishes']);
+render_header('Dishes', ['active' => 'dishes', 'i18n' => 'nav.dishes']);
 ?>
 <div class="page-head">
-  <h1>Dishes</h1>
-  <p>Name, photo, description, price, and whether guests can order it right now.</p>
+  <h1 data-i18n="nav.dishes">Dishes</h1>
+  <p data-i18n="dishes.lead">Name, photo, description, price, and whether guests can order it right now.</p>
 </div>
 
 <?php if (!$categories): ?>
   <div class="empty">
-    <h2>Add a category first</h2>
-    <p>Dishes belong to a category so the public menu can group them.</p>
-    <p><a class="btn btn-primary" href="<?= h(url('/admin/categories.php')) ?>">Add a category</a></p>
+    <h2 data-i18n="dishes.emptyTitle">Add a category first</h2>
+    <p data-i18n="dishes.emptyHelp">Dishes belong to a category so the public menu can group them.</p>
+    <p><a class="btn btn-primary" href="<?= h(url('/admin/categories.php')) ?>" data-i18n="dishes.addCategory">Add a category</a></p>
   </div>
 <?php else: ?>
-  <p class="btn-row"><a class="btn btn-primary" href="<?= h(url('/admin/dish.php')) ?>">Add a dish</a></p>
+  <p class="btn-row"><a class="btn btn-primary" href="<?= h(url('/admin/dish.php')) ?>" data-i18n="dishes.add">Add a dish</a></p>
   <?php foreach ($categories as $category): ?>
     <section class="card">
       <div class="card-head">
         <h2><?= h((string) $category['name']) ?></h2>
-        <a href="<?= h(url('/admin/dish.php?category=' . (int) $category['id'])) ?>">Add dish</a>
+        <a href="<?= h(url('/admin/dish.php?category=' . (int) $category['id'])) ?>" data-i18n="dishes.addShort">Add dish</a>
       </div>
       <?php $rows = $byCategory[(int) $category['id']] ?? []; ?>
       <?php if (!$rows): ?>
-        <p class="help">No dishes in this category yet.</p>
+        <p class="help" data-i18n="dishes.none">No dishes in this category yet.</p>
       <?php else: ?>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Dish</th>
-                <th>Price</th>
-                <th>Status</th>
-                <th>Actions</th>
+                <th data-i18n="dishes.dish">Dish</th>
+                <th data-i18n="dishes.price">Price</th>
+                <th data-i18n="categories.status">Status</th>
+                <th data-i18n="categories.actions">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -86,27 +86,27 @@ render_header('Dishes', ['active' => 'dishes']);
                     <?php endif; ?>
                   </td>
                   <td><?= h(money($symbol, $dish['price'])) ?></td>
-                  <td><?= (int) $dish['is_available'] === 1 ? '<span class="badge badge-ok">Available</span>' : '<span class="badge badge-off">Unavailable</span>' ?></td>
+                  <td><?= (int) $dish['is_available'] === 1 ? '<span class="badge badge-ok" data-i18n="status.available">Available</span>' : '<span class="badge badge-off" data-i18n="menu.unavailable">Unavailable</span>' ?></td>
                   <td class="table-actions">
-                    <a class="btn btn-small btn-secondary" href="<?= h(url('/admin/dish.php?id=' . (int) $dish['id'])) ?>">Edit</a>
+                    <a class="btn btn-small btn-secondary" href="<?= h(url('/admin/dish.php?id=' . (int) $dish['id'])) ?>" data-i18n="nav.edit">Edit</a>
                     <form method="post">
                       <?= csrf_field() ?>
                       <input type="hidden" name="id" value="<?= (int) $dish['id'] ?>">
                       <input type="hidden" name="action" value="move">
-                      <button class="btn btn-small btn-secondary" name="direction" value="up" type="submit">Up</button>
-                      <button class="btn btn-small btn-secondary" name="direction" value="down" type="submit">Down</button>
+                      <button class="btn btn-small btn-secondary" name="direction" value="up" type="submit" data-i18n="nav.up">Up</button>
+                      <button class="btn btn-small btn-secondary" name="direction" value="down" type="submit" data-i18n="nav.down">Down</button>
                     </form>
                     <form method="post">
                       <?= csrf_field() ?>
                       <input type="hidden" name="action" value="toggle">
                       <input type="hidden" name="id" value="<?= (int) $dish['id'] ?>">
-                      <button class="btn btn-small btn-secondary" type="submit"><?= (int) $dish['is_available'] === 1 ? 'Mark unavailable' : 'Mark available' ?></button>
+                      <button class="btn btn-small btn-secondary" type="submit" data-i18n="<?= (int) $dish['is_available'] === 1 ? 'dishes.markOff' : 'dishes.markOn' ?>"><?= (int) $dish['is_available'] === 1 ? 'Mark unavailable' : 'Mark available' ?></button>
                     </form>
-                    <form method="post" onsubmit="return confirm('Delete this dish?')">
+                    <form method="post"<?= i18n_confirm('confirm.deleteDish') ?>>
                       <?= csrf_field() ?>
                       <input type="hidden" name="action" value="delete">
                       <input type="hidden" name="id" value="<?= (int) $dish['id'] ?>">
-                      <button class="btn btn-small btn-danger" type="submit">Delete</button>
+                      <button class="btn btn-small btn-danger" type="submit" data-i18n="nav.delete">Delete</button>
                     </form>
                   </td>
                 </tr>

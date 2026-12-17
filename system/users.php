@@ -34,39 +34,39 @@ $stmt = db()->prepare($sql);
 $stmt->execute($params);
 $users = $stmt->fetchAll();
 
-render_header('Users', ['active' => 'users']);
+render_header('Users', ['active' => 'users', 'i18n' => 'nav.users']);
 ?>
 <div class="page-head">
-  <h1>Users</h1>
-  <p>System admins run the platform. Restaurant admins edit one restaurant. Registered users only keep a login.</p>
+  <h1 data-i18n="nav.users">Users</h1>
+  <p data-i18n="users.lead">System admins run the platform. Restaurant admins edit one restaurant. Registered users only keep a login.</p>
 </div>
-<p class="btn-row"><a class="btn btn-primary" href="<?= h(url('/system/user.php')) ?>">Add user</a></p>
+<p class="btn-row"><a class="btn btn-primary" href="<?= h(url('/system/user.php')) ?>" data-i18n="users.add">Add user</a></p>
 <form class="search-bar" method="get">
-  <label class="sr-only" for="q">Search users</label>
-  <input id="q" name="q" value="<?= h($q) ?>" placeholder="Search name or email" maxlength="80">
-  <label class="sr-only" for="role">Role</label>
+  <label class="sr-only" for="q" data-i18n="users.search">Search users</label>
+  <input id="q" name="q" value="<?= h($q) ?>" data-i18n-placeholder="users.searchPlaceholder" placeholder="Search name or email" maxlength="80">
+  <label class="sr-only" for="role" data-i18n="users.role">Role</label>
   <select id="role" name="role">
-    <option value="">All roles</option>
+    <option value="" data-i18n="users.allRoles">All roles</option>
     <?php foreach (['system_admin' => 'System admin', 'restaurant_admin' => 'Restaurant admin', 'user' => 'Registered user'] as $value => $label): ?>
-      <option value="<?= h($value) ?>"<?= selected($role === $value) ?>><?= h($label) ?></option>
+      <option value="<?= h($value) ?>" data-i18n="<?= h(role_key($value)) ?>"<?= selected($role === $value) ?>><?= h($label) ?></option>
     <?php endforeach; ?>
   </select>
-  <button class="btn btn-primary" type="submit">Filter</button>
+  <button class="btn btn-primary" type="submit" data-i18n="nav.filter">Filter</button>
 </form>
 <div class="card table-wrap">
   <table class="data-table">
     <thead>
-      <tr><th>Name</th><th>Email</th><th>Role</th><th>Restaurant</th><th>Status</th><th></th></tr>
+      <tr><th data-i18n="users.name">Name</th><th data-i18n="users.email">Email</th><th data-i18n="users.role">Role</th><th data-i18n="users.restaurant">Restaurant</th><th data-i18n="users.status">Status</th><th></th></tr>
     </thead>
     <tbody>
       <?php foreach ($users as $row): ?>
         <tr>
           <td><?= h((string) $row['name']) ?></td>
           <td><?= h((string) $row['email']) ?></td>
-          <td><?= h(role_label((string) $row['role'])) ?></td>
+          <td><?= role_html((string) $row['role']) ?></td>
           <td><?= h((string) ($row['restaurant_name'] ?? '')) ?></td>
-          <td><?= (int) $row['is_active'] === 1 ? '<span class="badge badge-ok">Active</span>' : '<span class="badge badge-off">Disabled</span>' ?></td>
-          <td><a href="<?= h(url('/system/user.php?id=' . (int) $row['id'])) ?>">Manage</a></td>
+          <td><?= (int) $row['is_active'] === 1 ? '<span class="badge badge-ok" data-i18n="status.active">Active</span>' : '<span class="badge badge-off" data-i18n="status.disabled">Disabled</span>' ?></td>
+          <td><a href="<?= h(url('/system/user.php?id=' . (int) $row['id'])) ?>" data-i18n="nav.manage">Manage</a></td>
         </tr>
       <?php endforeach; ?>
     </tbody>

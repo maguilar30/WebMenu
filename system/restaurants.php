@@ -13,21 +13,21 @@ $rows = db()->query(
      ORDER BY r.name'
 )->fetchAll();
 
-render_header('Restaurants', ['active' => 'restaurants']);
+render_header('Restaurants', ['active' => 'restaurants', 'i18n' => 'nav.restaurants']);
 ?>
 <div class="page-head">
-  <h1>Restaurants</h1>
-  <p>Create a place, then add the owner who will edit its menu.</p>
+  <h1 data-i18n="nav.restaurants">Restaurants</h1>
+  <p data-i18n="restaurants.lead">Create a place, then add the owner who will edit its menu.</p>
 </div>
-<p class="btn-row"><a class="btn btn-primary" href="<?= h(url('/system/restaurant.php')) ?>">Add restaurant</a></p>
+<p class="btn-row"><a class="btn btn-primary" href="<?= h(url('/system/restaurant.php')) ?>" data-i18n="overview.add">Add restaurant</a></p>
 <div class="card table-wrap">
   <table class="data-table">
     <thead>
       <tr>
-        <th>Restaurant</th>
-        <th>Owners</th>
-        <th>Dishes</th>
-        <th>Status</th>
+        <th data-i18n="restaurants.restaurant">Restaurant</th>
+        <th data-i18n="restaurants.owners">Owners</th>
+        <th data-i18n="restaurants.dishes">Dishes</th>
+        <th data-i18n="restaurants.status">Status</th>
         <th></th>
       </tr>
     </thead>
@@ -42,16 +42,16 @@ render_header('Restaurants', ['active' => 'restaurants']);
           <td><?= (int) $restaurant['dish_count'] ?></td>
           <td>
             <?php if (!(int) $restaurant['is_active']): ?>
-              <span class="badge badge-off">Suspended</span>
+              <span class="badge badge-off" data-i18n="status.suspended">Suspended</span>
             <?php elseif (!(int) $restaurant['is_published']): ?>
-              <span class="badge badge-off">Unpublished</span>
+              <span class="badge badge-off" data-i18n="status.unpublished">Unpublished</span>
             <?php else: ?>
-              <span class="badge badge-ok">Live</span>
+              <span class="badge badge-ok" data-i18n="status.live">Live</span>
             <?php endif; ?>
           </td>
           <td class="table-actions">
-            <a class="btn btn-small btn-secondary" href="<?= h(url('/system/restaurant.php?id=' . (int) $restaurant['id'])) ?>">Manage</a>
-            <a class="btn btn-small btn-secondary" href="<?= h(url(menu_path((string) $restaurant['slug']))) ?>" target="_blank" rel="noopener">Menu</a>
+            <a class="btn btn-small btn-secondary" href="<?= h(url('/system/restaurant.php?id=' . (int) $restaurant['id'])) ?>" data-i18n="nav.manage">Manage</a>
+            <a class="btn btn-small btn-secondary" href="<?= h(url(menu_path((string) $restaurant['slug']))) ?>" target="_blank" rel="noopener" data-i18n="nav.menuLink">Menu</a>
           </td>
         </tr>
       <?php endforeach; ?>

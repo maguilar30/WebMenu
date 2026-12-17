@@ -127,11 +127,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-render_header($dish ? 'Edit dish' : 'Add dish', ['active' => 'dishes']);
+render_header($dish ? 'Edit dish' : 'Add dish', ['active' => 'dishes', 'i18n' => $dish ? 'dish.edit' : 'dish.add']);
 ?>
 <div class="page-head">
-  <h1><?= $dish ? 'Edit dish' : 'Add dish' ?></h1>
-  <p>The price is what guests see on the menu.</p>
+  <h1 data-i18n="<?= $dish ? 'dish.edit' : 'dish.add' ?>"><?= $dish ? 'Edit dish' : 'Add dish' ?></h1>
+  <p data-i18n="dish.lead">The price is what guests see on the menu.</p>
 </div>
 
 <form method="post" enctype="multipart/form-data" class="card stack">
@@ -141,17 +141,17 @@ render_header($dish ? 'Edit dish' : 'Add dish', ['active' => 'dishes']);
   <?php endif; ?>
   <div class="form-grid">
     <div>
-      <label for="name">Dish name</label>
+      <label for="name" data-i18n="dish.name">Dish name</label>
       <input id="name" name="name" required maxlength="160" value="<?= h((string) $form['name']) ?>"<?= invalid_attr($errors, 'name') ?>>
       <?= field_error($errors, 'name') ?>
     </div>
     <div>
-      <label for="price">Price</label>
+      <label for="price" data-i18n="dishes.price">Price</label>
       <input id="price" name="price" inputmode="decimal" required value="<?= h((string) $form['price']) ?>"<?= invalid_attr($errors, 'price') ?>>
       <?= field_error($errors, 'price') ?>
     </div>
     <div>
-      <label for="category_id">Category</label>
+      <label for="category_id" data-i18n="dish.category">Category</label>
       <select id="category_id" name="category_id"<?= invalid_attr($errors, 'category_id') ?>>
         <?php foreach ($categories as $category): ?>
           <option value="<?= (int) $category['id'] ?>"<?= selected((string) $category['id'] === (string) $form['category_id']) ?>><?= h((string) $category['name']) ?></option>
@@ -161,22 +161,22 @@ render_header($dish ? 'Edit dish' : 'Add dish', ['active' => 'dishes']);
     </div>
     <div class="checkline">
       <input id="is_available" name="is_available" type="checkbox" value="1"<?= checked((bool) $form['is_available']) ?>>
-      <label for="is_available">Available to order</label>
+      <label for="is_available" data-i18n="dish.available">Available to order</label>
     </div>
     <div class="wide">
-      <label for="description">Description</label>
+      <label for="description" data-i18n="categories.description">Description</label>
       <textarea id="description" name="description" maxlength="4000"<?= invalid_attr($errors, 'description') ?>><?= h((string) $form['description']) ?></textarea>
       <?= field_error($errors, 'description') ?>
     </div>
     <div class="wide">
-      <label for="image">Photo</label>
+      <label for="image" data-i18n="dish.photo">Photo</label>
       <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-preview="#image-preview">
-      <p class="help">JPG, PNG, WEBP, or GIF up to 5 MB.</p>
+      <p class="help" data-i18n="dish.photoHelp">JPG, PNG, WEBP, or GIF up to 5 MB.</p>
       <?= field_error($errors, 'image') ?>
       <?php if ($dish && !empty($dish['image_path'])): ?>
         <div class="logo-row">
           <img id="image-preview" class="media-preview" src="<?= h(upload_url((string) $dish['image_path'])) ?>" alt="">
-          <label class="checkline" for="remove_image"><input id="remove_image" name="remove_image" type="checkbox" value="1"> Remove current photo</label>
+          <label class="checkline" for="remove_image"><input id="remove_image" name="remove_image" type="checkbox" value="1"> <span data-i18n="dish.removePhoto">Remove current photo</span></label>
         </div>
       <?php else: ?>
         <img id="image-preview" class="media-preview" alt="" hidden>
@@ -184,8 +184,8 @@ render_header($dish ? 'Edit dish' : 'Add dish', ['active' => 'dishes']);
     </div>
   </div>
   <div class="btn-row">
-    <button class="btn btn-primary" type="submit"><?= $dish ? 'Save dish' : 'Add dish' ?></button>
-    <a class="btn btn-secondary" href="<?= h(url('/admin/dishes.php')) ?>">Cancel</a>
+    <button class="btn btn-primary" type="submit" data-i18n="<?= $dish ? 'dish.save' : 'dish.add' ?>"><?= $dish ? 'Save dish' : 'Add dish' ?></button>
+    <a class="btn btn-secondary" href="<?= h(url('/admin/dishes.php')) ?>" data-i18n="nav.cancel">Cancel</a>
   </div>
 </form>
 <?php render_footer(); ?>

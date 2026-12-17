@@ -93,6 +93,22 @@ p { margin: 0; }
 }
 .public-nav a.is-active { font-weight: 600; }
 .public-nav form { margin: 0; }
+.lang-switch { display: inline-flex; align-items: center; }
+.lang-switch select {
+  font: inherit;
+  font-size: 0.92rem;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+}
+.theme-menu .lang-switch select {
+  background: transparent;
+  border-color: currentColor;
+}
+.menu-tools { display: flex; justify-content: flex-end; margin-bottom: 0.75rem; }
 
 .brand {
   display: inline-flex;
@@ -514,7 +530,7 @@ legend { font-family: var(--serif); padding: 0 0.3rem; }
 }
 
 @media print {
-  .sidebar, .topbar, .public-bar, .no-print, .preview-banner { display: none !important; }
+  .sidebar, .topbar, .public-bar, .no-print, .preview-banner, .lang-switch, .menu-tools { display: none !important; }
   .shell, .main-col { display: block; }
   body { background: white; }
   .content { width: auto; }

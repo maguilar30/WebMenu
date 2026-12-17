@@ -10,16 +10,18 @@ function layout_state(?array $set = null): array
     return $state;
 }
 
-function abort_page(int $code, string $title, string $message): never
+function abort_page(int $code, string $title, string $message, string $titleKey = '', string $messageKey = ''): never
 {
     http_response_code($code);
+    $messageAttr = $messageKey !== '' ? i18n($messageKey) : i18n_for_message($message);
     if (!empty($GLOBALS['layout_started'])) {
-        echo '<p class="alert alert-error">' . h($message) . '</p>';
+        echo '<p class="alert alert-error"' . $messageAttr . '>' . h($message) . '</p>';
         exit;
     }
-    render_header($title);
-    echo '<div class="empty"><h1>' . h($title) . '</h1><p>' . h($message) . '</p>';
-    echo '<p><a class="btn btn-primary" href="' . h(url('/index.php')) . '">Back to restaurants</a></p></div>';
+    render_header($title, $titleKey !== '' ? ['i18n' => $titleKey] : []);
+    $titleAttr = $titleKey !== '' ? i18n($titleKey) : '';
+    echo '<div class="empty"><h1' . $titleAttr . '>' . h($title) . '</h1><p' . $messageAttr . '>' . h($message) . '</p>';
+    echo '<p><a class="btn btn-primary" href="' . h(url('/index.php')) . '" data-i18n="nav.backRestaurants">Back to restaurants</a></p></div>';
     render_footer();
     exit;
 }
@@ -29,7 +31,7 @@ function verify_csrf(): void
     $sent = $_POST['csrf'] ?? '';
     $known = $_SESSION['csrf'] ?? '';
     if (!is_string($sent) || !is_string($known) || $known === '' || !hash_equals($known, $sent)) {
-        abort_page(400, 'Form expired', 'That form expired. Go back, refresh the page, and submit it again.');
+        abort_page(400, 'Form expired', 'That form expired. Go back, refresh the page, and submit it again.', 'page.formExpired', 'err.formExpired');
     }
 }
 
@@ -41,7 +43,13 @@ function render_flashes(): void
             $type = 'info';
         }
         $role = $type === 'error' ? 'alert' : 'status';
-        echo '<div class="alert alert-' . h($type) . '" role="' . $role . '">' . h((string) ($flash['message'] ?? '')) . '</div>';
+        $message = (string) ($flash['message'] ?? '');
+        $key = (string) ($flash['key'] ?? '');
+        $vars = $flash['vars'] ?? [];
+        $attr = $key !== ''
+            ? i18n($key, ['vars' => is_array($vars) ? $vars : []])
+            : i18n_for_message($message);
+        echo '<div class="alert alert-' . h($type) . '" role="' . $role . '"' . $attr . '>' . h($message) . '</div>';
     }
 }
 
@@ -58,6 +66,9 @@ function render_header(string $title, array $options = []): void
     $active = (string) ($options['active'] ?? '');
     $app = (string) config('name', 'WebMenu');
     $documentTitle = $title === $app ? $app : $title . ' · ' . $app;
+    $titleKey = (string) ($options['i18n'] ?? '');
+    $titleAttr = $titleKey !== '' ? ' data-i18n="' . h($titleKey) . '"' : '';
+    $suffixAttr = ($titleKey !== '' && $title !== $app) ? ' data-i18n-suffix="' . h($app) . '"' : '';
     layout_state([
         'variant' => $variant,
         'scripts' => $options['scripts'] ?? [],
@@ -65,7 +76,7 @@ function render_header(string $title, array $options = []): void
 
     echo '<!DOCTYPE html><html lang="en"><head>';
     echo '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
-    echo '<title>' . h($documentTitle) . '</title>';
+    echo '<title' . $titleAttr . $suffixAttr . '>' . h($documentTitle) . '</title>';
     echo '<link rel="icon" href="' . h(asset('assets/favicon.svg')) . '" type="image/svg+xml">';
     echo '<link rel="preconnect" href="https://fonts.googleapis.com">';
     echo '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>';
@@ -83,33 +94,36 @@ function render_header(string $title, array $options = []): void
     }
 
     echo '<body class="theme-app">';
-    echo '<a class="skip-link" href="#content">Skip to content</a>';
+    echo '<a class="skip-link" href="#content" data-i18n="nav.skip">Skip to content</a>';
 
     if ($useSidebar) {
         echo '<div class="shell">';
         render_sidebar($user, $active);
         echo '<div class="main-col">';
         echo '<div class="topbar">';
-        echo '<button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="sidebar">Menu</button>';
-        $context = $user['role'] === 'restaurant_admin'
-            ? (string) ($user['restaurant_name'] ?? 'Restaurant')
-            : 'System administration';
-        echo '<p class="topbar-title">' . h($context) . '</p>';
+        echo '<button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="sidebar" data-i18n="nav.menu">Menu</button>';
+        if ($user['role'] === 'restaurant_admin') {
+            echo '<p class="topbar-title">' . h((string) ($user['restaurant_name'] ?? 'Restaurant')) . '</p>';
+        } else {
+            echo '<p class="topbar-title" data-i18n="nav.system">System administration</p>';
+        }
+        echo lang_switch_html();
         echo '<p class="topbar-user">' . h((string) $user['name']) . '</p>';
         echo '</div>';
     } else {
         echo '<header class="public-bar"><div class="public-bar-inner">';
         echo '<a class="brand" href="' . h(url('/index.php')) . '"><span class="brand-mark">' . brand_mark() . '</span><span>WebMenu</span></a>';
-        echo '<nav class="public-nav" aria-label="Account">';
-        echo '<a class="' . ($active === 'restaurants' ? 'is-active' : '') . '" href="' . h(url('/index.php')) . '">Restaurants</a>';
+        echo '<nav class="public-nav" data-i18n-aria="nav.accountMenu" aria-label="Account">';
+        echo '<a class="' . ($active === 'restaurants' ? 'is-active' : '') . '" href="' . h(url('/index.php')) . '" data-i18n="nav.restaurants">Restaurants</a>';
         if ($user) {
-            echo '<a class="' . ($active === 'account' ? 'is-active' : '') . '" href="' . h(url('/account.php')) . '">Account</a>';
+            echo '<a class="' . ($active === 'account' ? 'is-active' : '') . '" href="' . h(url('/account.php')) . '" data-i18n="nav.account">Account</a>';
             echo '<form method="post" action="' . h(url('/logout.php')) . '">' . csrf_field();
-            echo '<button class="linkish" type="submit">Log out</button></form>';
+            echo '<button class="linkish" type="submit" data-i18n="nav.logout">Log out</button></form>';
         } else {
-            echo '<a class="' . ($active === 'login' ? 'is-active' : '') . '" href="' . h(url('/login.php')) . '">Log in</a>';
-            echo '<a class="btn btn-small btn-primary" href="' . h(url('/register.php')) . '">Register</a>';
+            echo '<a class="' . ($active === 'login' ? 'is-active' : '') . '" href="' . h(url('/login.php')) . '" data-i18n="nav.login">Log in</a>';
+            echo '<a class="btn btn-small btn-primary" href="' . h(url('/register.php')) . '" data-i18n="nav.register">Register</a>';
         }
+        echo lang_switch_html();
         echo '</nav></div></header>';
     }
 
@@ -122,40 +136,40 @@ function render_sidebar(array $user, string $active): void
 {
     $items = $user['role'] === 'system_admin'
         ? [
-            ['key' => 'overview', 'href' => url('/system/index.php'), 'label' => 'Overview'],
-            ['key' => 'restaurants', 'href' => url('/system/restaurants.php'), 'label' => 'Restaurants'],
-            ['key' => 'ads', 'href' => url('/system/ads.php'), 'label' => 'Advertising'],
-            ['key' => 'users', 'href' => url('/system/users.php'), 'label' => 'Users'],
-            ['key' => 'account', 'href' => url('/account.php'), 'label' => 'Account'],
+            ['key' => 'overview', 'href' => url('/system/index.php'), 'label' => 'Overview', 'i18n' => 'nav.overview'],
+            ['key' => 'restaurants', 'href' => url('/system/restaurants.php'), 'label' => 'Restaurants', 'i18n' => 'nav.restaurants'],
+            ['key' => 'ads', 'href' => url('/system/ads.php'), 'label' => 'Advertising', 'i18n' => 'nav.advertising'],
+            ['key' => 'users', 'href' => url('/system/users.php'), 'label' => 'Users', 'i18n' => 'nav.users'],
+            ['key' => 'account', 'href' => url('/account.php'), 'label' => 'Account', 'i18n' => 'nav.account'],
         ]
         : [
-            ['key' => 'dashboard', 'href' => url('/admin/index.php'), 'label' => 'Dashboard'],
-            ['key' => 'categories', 'href' => url('/admin/categories.php'), 'label' => 'Categories'],
-            ['key' => 'dishes', 'href' => url('/admin/dishes.php'), 'label' => 'Dishes'],
-            ['key' => 'branding', 'href' => url('/admin/branding.php'), 'label' => 'Branding'],
-            ['key' => 'qr', 'href' => url('/admin/qr.php'), 'label' => 'QR code'],
-            ['key' => 'account', 'href' => url('/account.php'), 'label' => 'Account'],
+            ['key' => 'dashboard', 'href' => url('/admin/index.php'), 'label' => 'Dashboard', 'i18n' => 'nav.dashboard'],
+            ['key' => 'categories', 'href' => url('/admin/categories.php'), 'label' => 'Categories', 'i18n' => 'nav.categories'],
+            ['key' => 'dishes', 'href' => url('/admin/dishes.php'), 'label' => 'Dishes', 'i18n' => 'nav.dishes'],
+            ['key' => 'branding', 'href' => url('/admin/branding.php'), 'label' => 'Branding', 'i18n' => 'nav.branding'],
+            ['key' => 'qr', 'href' => url('/admin/qr.php'), 'label' => 'QR code', 'i18n' => 'nav.qr'],
+            ['key' => 'account', 'href' => url('/account.php'), 'label' => 'Account', 'i18n' => 'nav.account'],
         ];
 
     echo '<aside class="sidebar" id="sidebar" data-sidebar>';
     $home = $user['role'] === 'system_admin' ? url('/system/index.php') : url('/admin/index.php');
     echo '<a class="brand brand-light" href="' . h($home) . '"><span class="brand-mark">' . brand_mark() . '</span><span>WebMenu</span></a>';
-    echo '<p class="sidebar-role">' . h(role_label((string) $user['role'])) . '</p>';
-    echo '<nav class="side-nav" aria-label="Admin">';
+    echo '<p class="sidebar-role">' . role_html((string) $user['role']) . '</p>';
+    echo '<nav class="side-nav" data-i18n-aria="nav.admin" aria-label="Admin">';
     foreach ($items as $item) {
         $class = 'nav-link' . ($active === $item['key'] ? ' is-active' : '');
         $current = $active === $item['key'] ? ' aria-current="page"' : '';
-        echo '<a class="' . $class . '" href="' . h($item['href']) . '"' . $current . '>' . h($item['label']) . '</a>';
+        echo '<a class="' . $class . '" href="' . h($item['href']) . '"' . $current . ' data-i18n="' . h((string) $item['i18n']) . '">' . h($item['label']) . '</a>';
     }
     if ($user['role'] === 'restaurant_admin' && !empty($user['restaurant_slug'])) {
         $menu = url(menu_path((string) $user['restaurant_slug']));
-        echo '<a class="nav-link" href="' . h($menu) . '" target="_blank" rel="noopener">View menu</a>';
+        echo '<a class="nav-link" href="' . h($menu) . '" target="_blank" rel="noopener" data-i18n="nav.viewMenu">View menu</a>';
     } else {
-        echo '<a class="nav-link" href="' . h(url('/index.php')) . '">Public directory</a>';
+        echo '<a class="nav-link" href="' . h(url('/index.php')) . '" data-i18n="nav.directory">Public directory</a>';
     }
     echo '</nav>';
     echo '<form class="sidebar-foot" method="post" action="' . h(url('/logout.php')) . '">' . csrf_field();
-    echo '<button class="nav-link nav-button" type="submit">Log out</button></form>';
+    echo '<button class="nav-link nav-button" type="submit" data-i18n="nav.logout">Log out</button></form>';
     echo '</aside>';
 }
 
@@ -169,13 +183,14 @@ function render_menu_open(string $title, array $options): void
     }
     $ink = contrast_ink($color);
     echo '<body class="theme-menu" style="--brand:' . h($color) . ';--brand-ink:' . h($ink) . '">';
-    echo '<a class="skip-link" href="#content">Skip to content</a>';
+    echo '<a class="skip-link" href="#content" data-i18n="nav.skip">Skip to content</a>';
     if (!empty($options['preview'])) {
         $back = home_for(current_user() ?? []);
-        echo '<div class="preview-banner">This preview is hidden from guests. <a href="' . h($back) . '">Back to your dashboard</a></div>';
+        echo '<div class="preview-banner"><span data-i18n="menu.preview">This preview is hidden from guests.</span> <a href="' . h($back) . '" data-i18n="menu.backDash">Back to your dashboard</a></div>';
     }
     echo '<header class="menu-hero"><div class="menu-hero-inner">';
-    echo '<p class="menu-kicker"><a href="' . h(url('/index.php')) . '">All restaurants</a></p>';
+    echo '<div class="menu-tools">' . lang_switch_html() . '</div>';
+    echo '<p class="menu-kicker"><a href="' . h(url('/index.php')) . '" data-i18n="menu.all">All restaurants</a></p>';
     if (!empty($restaurant['logo_path'])) {
         echo '<img class="menu-logo" src="' . h(upload_url((string) $restaurant['logo_path'])) . '" alt="">';
     } else {
@@ -205,7 +220,7 @@ function render_menu_open(string $title, array $options): void
     echo '</ul></div></header>';
 
     if ($sections) {
-        echo '<nav class="menu-cats" aria-label="Categories">';
+        echo '<nav class="menu-cats" data-i18n-aria="menu.cats" aria-label="Categories">';
         foreach ($sections as $section) {
             echo '<a href="#cat-' . (int) $section['id'] . '">' . h((string) $section['name']) . '</a>';
         }
@@ -220,7 +235,7 @@ function render_footer(): void
 {
     $state = layout_state();
     if (($state['variant'] ?? '') === 'menu') {
-        echo '</main><footer class="menu-foot"><a href="' . h(url('/index.php')) . '">All restaurants</a><span>WebMenu</span></footer>';
+        echo '</main><footer class="menu-foot"><a href="' . h(url('/index.php')) . '" data-i18n="menu.all">All restaurants</a><span>WebMenu</span></footer>';
     } else {
         echo '</main>';
         $user = current_user();
@@ -231,6 +246,7 @@ function render_footer(): void
     foreach ($state['scripts'] as $script) {
         echo '<script src="' . h(asset((string) $script)) . '"></script>';
     }
+    echo '<script src="' . h(asset('assets/js/i18n.js')) . '"></script>';
     echo '<script src="' . h(asset('assets/js/app.js')) . '"></script>';
     echo '</body></html>';
 }

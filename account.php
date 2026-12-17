@@ -54,52 +54,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-render_header('Account', ['active' => 'account', 'noindex' => true]);
+render_header('Account', ['active' => 'account', 'noindex' => true, 'i18n' => 'account.title']);
 ?>
 <div class="page-head">
-  <h1>Account</h1>
-  <p><?= h(role_label((string) $user['role'])) ?><?php if (!empty($user['restaurant_name'])): ?> · <?= h((string) $user['restaurant_name']) ?><?php endif; ?></p>
+  <h1 data-i18n="account.title">Account</h1>
+  <p><?= role_html((string) $user['role']) ?><?php if (!empty($user['restaurant_name'])): ?> · <?= h((string) $user['restaurant_name']) ?><?php endif; ?></p>
 </div>
 
 <div class="split">
   <form method="post" class="card stack">
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="profile">
-    <h2>Profile</h2>
+    <h2 data-i18n="account.profile">Profile</h2>
     <div>
-      <label for="name">Name</label>
+      <label for="name" data-i18n="auth.name">Name</label>
       <input id="name" name="name" required maxlength="120" value="<?= h((string) $user['name']) ?>"<?= invalid_attr($errors, 'name') ?>>
       <?= field_error($errors, 'name') ?>
     </div>
     <div>
-      <label for="email">Sign-in email</label>
+      <label for="email" data-i18n="account.signInEmail">Sign-in email</label>
       <input id="email" name="email" type="email" autocomplete="username" required maxlength="190" value="<?= h((string) $user['email']) ?>"<?= invalid_attr($errors, 'email') ?>>
       <?= field_error($errors, 'email') ?>
     </div>
-    <button class="btn btn-primary" type="submit">Save profile</button>
+    <button class="btn btn-primary" type="submit" data-i18n="account.saveProfile">Save profile</button>
   </form>
 
   <form method="post" class="card stack">
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="password">
-    <h2>Password</h2>
-    <p class="help">Set a new password for this account. If you are locked out, use the reset link on the login page, or ask a system admin to set one.</p>
+    <h2 data-i18n="account.password">Password</h2>
+    <p class="help" data-i18n="account.passwordHelp">Set a new password for this account. If you are locked out, use the reset link on the login page, or ask a system admin to set one.</p>
     <div>
-      <label for="current_password">Current password</label>
+      <label for="current_password" data-i18n="account.current">Current password</label>
       <input id="current_password" name="current_password" type="password" autocomplete="current-password" required<?= invalid_attr($errors, 'current_password') ?>>
       <?= field_error($errors, 'current_password') ?>
     </div>
     <div>
-      <label for="password">New password</label>
+      <label for="password" data-i18n="auth.newPasswordLabel">New password</label>
       <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8"<?= invalid_attr($errors, 'password') ?>>
       <?= field_error($errors, 'password') ?>
     </div>
     <div>
-      <label for="confirm">Confirm new password</label>
+      <label for="confirm" data-i18n="account.confirmNew">Confirm new password</label>
       <input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="8"<?= invalid_attr($errors, 'confirm') ?>>
       <?= field_error($errors, 'confirm') ?>
     </div>
-    <button class="btn btn-primary" type="submit">Update password</button>
+    <button class="btn btn-primary" type="submit" data-i18n="account.update">Update password</button>
   </form>
 </div>
 <?php render_footer(); ?>
