@@ -7,6 +7,7 @@ USE webmenu;
 SET NAMES utf8mb4;
 
 DROP TABLE IF EXISTS advertisements;
+DROP TABLE IF EXISTS plan_limits;
 DROP TABLE IF EXISTS dish_reviews;
 DROP TABLE IF EXISTS reviews;
 DROP TABLE IF EXISTS login_attempts;
@@ -35,6 +36,10 @@ CREATE TABLE restaurants (
   is_published TINYINT(1) NOT NULL DEFAULT 1,
   is_active TINYINT(1) NOT NULL DEFAULT 1,
   plan ENUM('free', 'basic', 'advanced', 'premium') NOT NULL DEFAULT 'free',
+  category_limit_mode ENUM('plan', 'custom', 'unlimited') NOT NULL DEFAULT 'plan',
+  category_limit INT UNSIGNED NULL,
+  dish_limit_mode ENUM('plan', 'custom', 'unlimited') NOT NULL DEFAULT 'plan',
+  dish_limit INT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_restaurants_slug (slug)
@@ -86,6 +91,18 @@ CREATE TABLE password_resets (
   KEY idx_reset_user (user_id),
   CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE plan_limits (
+  plan ENUM('free', 'basic', 'advanced', 'premium') PRIMARY KEY,
+  max_categories INT UNSIGNED NULL,
+  max_dishes INT UNSIGNED NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO plan_limits (plan, max_categories, max_dishes) VALUES
+  ('free', 1, 5),
+  ('basic', 3, 15),
+  ('advanced', 5, NULL),
+  ('premium', NULL, NULL);
 
 CREATE TABLE settings (
   setting_key VARCHAR(40) PRIMARY KEY,

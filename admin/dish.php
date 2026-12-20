@@ -14,6 +14,8 @@ if (!$categories) {
     redirect(url('/admin/categories.php'));
 }
 
+$dishCapacity = menu_capacity($restaurant, 'dishes');
+
 $dish = null;
 $requestedId = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
 if ($requestedId > 0) {
@@ -22,6 +24,9 @@ if ($requestedId > 0) {
         flash('error', 'That dish is not on this menu.');
         redirect(url('/admin/dishes.php'));
     }
+} elseif (!$dishCapacity['open']) {
+    flash('error', 'This restaurant already has the maximum number of dishes.', 'limits.dishFull');
+    redirect(url('/admin/dishes.php'));
 }
 
 $errors = [];
@@ -96,7 +101,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $imagePath = null;
         }
 
-        if ($dish) {
+        if (!$dish && !$dishCapacity['open']) {
+            $errors['form'] = 'This restaurant already has the maximum number of dishes.';
+            if ($uploaded !== null) {
+                delete_upload($uploaded);
+            }
+        } elseif ($dish) {
             $sortOrder = (int) $dish['sort_order'];
             if ((int) $dish['category_id'] !== (int) $category['id']) {
                 $sortOrder = next_sort('dishes', $restaurantId, (int) $category['id']);
@@ -148,7 +158,12 @@ render_header($dish ? 'Edit dish' : 'Add dish', ['active' => 'dishes', 'i18n' =>
 <div class="page-head">
   <h1 data-i18n="<?= $dish ? 'dish.edit' : 'dish.add' ?>"><?= $dish ? 'Edit dish' : 'Add dish' ?></h1>
   <p data-i18n="dish.lead">Guests see the name and description for the language they choose. The price is the same in both.</p>
+  <?= menu_capacity_html($dishCapacity) ?>
 </div>
+
+<?php if (!empty($errors['form'])): ?>
+  <div class="alert alert-error" role="alert"<?= i18n_for_message((string) $errors['form']) ?>><?= h($errors['form']) ?></div>
+<?php endif; ?>
 
 <form method="post" enctype="multipart/form-data" class="card stack">
   <?= csrf_field() ?>

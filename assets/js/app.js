@@ -154,6 +154,32 @@
     if (panel) panel.open = true;
   }
 
+  var menuCats = document.querySelector(".menu-cats");
+  if (menuCats) {
+    var applyCategory = function (id) {
+      menuCats.setAttribute("data-filter", id);
+      document.querySelectorAll(".menu-section").forEach(function (section) {
+        section.hidden = id !== "" && section.id !== id;
+      });
+      menuCats.querySelectorAll("[data-category]").forEach(function (button) {
+        var on = id !== "" && button.getAttribute("data-category") === id;
+        button.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    };
+    menuCats.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-category]");
+      if (!button || !menuCats.contains(button)) return;
+      var id = button.getAttribute("data-category") || "";
+      var current = menuCats.getAttribute("data-filter") || "";
+      applyCategory(current === id ? "" : id);
+    });
+    var hashCategory = window.location.hash.replace("#", "");
+    if (hashCategory.indexOf("cat-") === 0 && document.getElementById(hashCategory)) {
+      applyCategory(hashCategory);
+      window.scrollTo(0, 0);
+    }
+  }
+
   document.querySelectorAll("[data-auto-filter]").forEach(function (form) {
     form.addEventListener("change", function (event) {
       var field = event.target;

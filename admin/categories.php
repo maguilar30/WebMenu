@@ -60,6 +60,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($id > 0 && !find_category($id, $restaurantId)) {
             $errors['form'] = 'That category is not on this menu.';
         }
+        if ($id === 0 && !menu_capacity($restaurant, 'categories')['open']) {
+            $errors['form'] = 'This restaurant already has the maximum number of categories.';
+        }
         if (!$errors) {
             $description = $form['description'] !== '' ? $form['description'] : null;
             $nameEs = $form['name_es'] !== '' ? $form['name_es'] : null;
@@ -93,6 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     ];
 }
 
+$categoryCapacity = menu_capacity($restaurant, 'categories');
 $list = db()->prepare(
     'SELECT c.*, (SELECT COUNT(*) FROM dishes d WHERE d.category_id = c.id) AS dish_count
      FROM categories c WHERE c.restaurant_id = ? ORDER BY c.sort_order, c.id'
@@ -105,6 +109,7 @@ render_header('Categories', ['active' => 'categories', 'i18n' => 'nav.categories
 <div class="page-head">
   <h1<?= $form['id'] ? ' data-i18n="categories.edit"' : ' data-i18n="nav.categories"' ?>><?= $form['id'] ? 'Edit category' : 'Categories' ?></h1>
   <p data-i18n="categories.lead">Groups such as starters, mains, and drinks. Guests see the name and description for the language they choose.</p>
+  <?= menu_capacity_html($categoryCapacity) ?>
 </div>
 
 <?php if (!empty($errors['form'])): ?>
@@ -112,6 +117,7 @@ render_header('Categories', ['active' => 'categories', 'i18n' => 'nav.categories
 <?php endif; ?>
 
 <?php $openEs = !isset($errors['name']) && !isset($errors['description']) && (isset($errors['name_es']) || isset($errors['description_es'])); ?>
+<?php if ($form['id'] || $categoryCapacity['open'] || $errors): ?>
 <form method="post" class="card stack">
   <?= csrf_field() ?>
   <input type="hidden" name="action" value="save">
@@ -158,6 +164,9 @@ render_header('Categories', ['active' => 'categories', 'i18n' => 'nav.categories
     <?php endif; ?>
   </div>
 </form>
+<?php elseif (!$categoryCapacity['open']): ?>
+  <p data-i18n="limits.categoryFull">This restaurant already has the maximum number of categories.</p>
+<?php endif; ?>
 
 <?php if ($categories): ?>
   <div class="card table-wrap">

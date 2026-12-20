@@ -52,6 +52,7 @@ function ensure_installed(): void
     ensure_site_settings();
     ensure_reviews();
     ensure_dish_reviews();
+    ensure_menu_limits();
 }
 
 function ensure_category_translations(): void
@@ -139,6 +140,44 @@ function ensure_dish_reviews(): void
             CONSTRAINT chk_dish_review_rating CHECK (rating BETWEEN 1 AND 5)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
+}
+
+function ensure_menu_limits(): void
+{
+    db()->exec(
+        "CREATE TABLE IF NOT EXISTS plan_limits (
+            plan ENUM('free', 'basic', 'advanced', 'premium') PRIMARY KEY,
+            max_categories INT UNSIGNED NULL,
+            max_dishes INT UNSIGNED NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+    $defaults = [
+        'free' => [1, 5],
+        'basic' => [3, 15],
+        'advanced' => [5, null],
+        'premium' => [null, null],
+    ];
+    $existing = db()->query('SELECT plan FROM plan_limits')->fetchAll(PDO::FETCH_COLUMN);
+    $insert = db()->prepare('INSERT INTO plan_limits (plan, max_categories, max_dishes) VALUES (?, ?, ?)');
+    foreach ($defaults as $plan => $caps) {
+        if (!in_array($plan, $existing, true)) {
+            $insert->execute([$plan, $caps[0], $caps[1]]);
+        }
+    }
+
+    $columns = db()->query('SHOW COLUMNS FROM restaurants')->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('category_limit_mode', $columns, true)) {
+        db()->exec("ALTER TABLE restaurants ADD COLUMN category_limit_mode ENUM('plan','custom','unlimited') NOT NULL DEFAULT 'plan' AFTER plan");
+    }
+    if (!in_array('category_limit', $columns, true)) {
+        db()->exec('ALTER TABLE restaurants ADD COLUMN category_limit INT UNSIGNED NULL AFTER category_limit_mode');
+    }
+    if (!in_array('dish_limit_mode', $columns, true)) {
+        db()->exec("ALTER TABLE restaurants ADD COLUMN dish_limit_mode ENUM('plan','custom','unlimited') NOT NULL DEFAULT 'plan' AFTER category_limit");
+    }
+    if (!in_array('dish_limit', $columns, true)) {
+        db()->exec('ALTER TABLE restaurants ADD COLUMN dish_limit INT UNSIGNED NULL AFTER dish_limit_mode');
+    }
 }
 
 function ensure_site_settings(): void

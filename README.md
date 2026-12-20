@@ -21,6 +21,7 @@ Restaurant admins cannot open another restaurant's admin pages. System admins ar
 - Guests and registered users see an advertising carousel on the homepage. Admins see the directory without the carousel.
 - A menu is available at `/m/{slug}` (for example `/m/harbor-and-rye`) when the restaurant is active and published.
 - The menu uses the restaurant's color, logo, contact details, categories, and dishes. Unavailable dishes can be hidden or shown as unavailable.
+- Category buttons sit above the dishes. The first click shows only that category. Clicking the same category again shows every category. Clicking a different category switches the filter.
 - Owners and system admins can preview an unpublished menu. Guests cannot.
 - The site name and logo, set by a system admin, sit next to each other in the public header, the admin sidebar, and the menu footer. The browser tab uses `favicon.ico`.
 - On a narrow screen the header stacks: the name stays on the first row, and the links, buttons, and language menu wrap below it so they do not cover each other.
@@ -55,7 +56,7 @@ Admin forms keep the two languages on separate tabs. The language menu translate
 
 Restaurant admin:
 
-- Categories and dishes, each with English and Spanish name and description, plus price, photo, availability, and order
+- Categories and dishes, each with English and Spanish name and description, plus price, photo, availability, and order. A restaurant can add categories and dishes only while it is under its limit. Items already saved stay, and they can still be edited. The add form stays hidden once the limit is reached.
 - Branding: name, English and Spanish tagline and description, logo, colors, phone, address, website, email, currency symbol, publish flag
 - A QR code for that restaurant's public link
 - Their own account password
@@ -65,7 +66,8 @@ The admin sidebar shows an icon beside each item and lists the items A–Z in th
 
 System admin:
 
-- Create and edit restaurants, including which account owns each one, both branding languages, and a category: Free, Basic, Advanced, or Premium. Existing restaurants are Free. Reviews are the only feature limited by category, and only Advanced and Premium can use them.
+- Create and edit restaurants, including which account owns each one, both branding languages, and a category: Free, Basic, Advanced, or Premium. Existing restaurants are Free. Reviews are available only to Advanced and Premium. For categories and for dishes, a restaurant can use the category default, a number of its own, or no limit.
+- Menu limits, under **Limits**, set those category defaults. A blank field means no limit. The defaults are Free 1 category and 5 dishes, Basic 3 and 15, Advanced 5 categories and no dish limit, and Premium no limit.
 - The site logo and the name shown next to it. Leave the name blank to keep WebMenu. The name can be up to 40 characters.
 - Create users and set or reset any password
 - Homepage ads: image, title, description, optional price, show or hide, order, edit, and delete
@@ -153,7 +155,7 @@ Changed files can be uploaded from this computer with `deploy/upload-webhostingp
 | `index.php`, `menu.php`, `reviews.php` | Public directory, a restaurant menu, and that restaurant's reviews |
 | `login.php`, `register.php`, `account.php`, `forgot-password.php`, `reset-password.php` | Accounts |
 | `admin/` | Restaurant admin, including the review dashboards |
-| `system/` | System admin, including ads and the review dashboards |
+| `system/` | System admin, including ads, menu limits, and the review dashboards |
 | `includes/` | Database, auth, uploads, and page layout |
 | `config/app.php` | Environment, database, and mail |
 | `sql/schema.sql` | Fresh database and demo data |

@@ -180,6 +180,7 @@ function sidebar_icon(string $key): string
         'qr' => '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2zM16 16h2v2h-2z"/>',
         'menu' => '<path d="M4 6.2A2.2 2.2 0 0 1 6.2 4H12v16H6.2A2.2 2.2 0 0 0 4 22.2z"/><path d="M20 6.2A2.2 2.2 0 0 0 17.8 4H12v16h5.8A2.2 2.2 0 0 1 20 22.2z"/>',
         'directory' => '<path d="M12 21s6.5-5.7 6.5-10.2a6.5 6.5 0 1 0-13 0C5.5 15.3 12 21 12 21z"/><circle cx="12" cy="10.6" r="2.1"/>',
+        'limits' => '<path d="M4 7h16"/><circle cx="9" cy="7" r="2.2"/><path d="M4 17h16"/><circle cx="15" cy="17" r="2.2"/>',
     ];
     $body = $paths[$key] ?? $paths['overview'];
     return '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' . $body . '</svg>';
@@ -199,6 +200,7 @@ function render_sidebar(array $user, string $active): void
         ? [
             ['key' => 'overview', 'href' => url('/system/index.php'), 'label' => 'Overview', 'sort' => 'Resumen', 'i18n' => 'nav.overview'],
             ['key' => 'restaurants', 'href' => url('/system/restaurants.php'), 'label' => 'Restaurants', 'sort' => 'Restaurantes', 'i18n' => 'nav.restaurants'],
+            ['key' => 'limits', 'href' => url('/system/limits.php'), 'label' => 'Limits', 'sort' => 'Límites', 'i18n' => 'nav.limits'],
             ['key' => 'reviews', 'href' => url('/system/reviews.php'), 'label' => 'Reviews', 'sort' => 'Reseñas', 'i18n' => 'nav.reviews'],
             ['key' => 'dish-reviews', 'href' => url('/system/dish-reviews.php'), 'label' => 'Dish reviews', 'sort' => 'Reseñas de platos', 'i18n' => 'nav.dishReviews'],
             ['key' => 'ads', 'href' => url('/system/ads.php'), 'label' => 'Advertising', 'sort' => 'Publicidad', 'i18n' => 'nav.advertising'],
@@ -330,7 +332,7 @@ function render_menu_open(string $title, array $options): void
     if ($sections && !empty($options['categories'])) {
         echo '<nav class="menu-cats" data-i18n-aria="menu.cats" aria-label="Categories">';
         foreach ($sections as $section) {
-            echo '<a href="#cat-' . (int) $section['id'] . '"' . bilingual_attrs((string) $section['name'], isset($section['name_es']) ? (string) $section['name_es'] : null) . '>' . h(bilingual_text((string) $section['name'], isset($section['name_es']) ? (string) $section['name_es'] : null)) . '</a>';
+            echo '<button type="button" aria-pressed="false" data-category="cat-' . (int) $section['id'] . '"' . bilingual_attrs((string) $section['name'], isset($section['name_es']) ? (string) $section['name_es'] : null) . '>' . h(bilingual_text((string) $section['name'], isset($section['name_es']) ? (string) $section['name_es'] : null)) . '</button>';
         }
         echo '</nav>';
     }

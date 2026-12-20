@@ -40,12 +40,14 @@ foreach ($dishStmt->fetchAll() as $dish) {
     $byCategory[(int) $dish['category_id']][] = $dish;
 }
 $symbol = (string) ($restaurant['currency_symbol'] ?: '$');
+$dishCapacity = menu_capacity($restaurant, 'dishes');
 
 render_header('Dishes', ['active' => 'dishes', 'i18n' => 'nav.dishes']);
 ?>
 <div class="page-head">
   <h1 data-i18n="nav.dishes">Dishes</h1>
   <p data-i18n="dishes.lead">Name and description follow the language guests choose. Photo, price, and availability stay the same.</p>
+  <?= menu_capacity_html($dishCapacity) ?>
 </div>
 
 <?php if (!$categories): ?>
@@ -55,12 +57,16 @@ render_header('Dishes', ['active' => 'dishes', 'i18n' => 'nav.dishes']);
     <p><a class="btn btn-primary" href="<?= h(url('/admin/categories.php')) ?>" data-i18n="dishes.addCategory">Add a category</a></p>
   </div>
 <?php else: ?>
-  <p class="btn-row"><a class="btn btn-primary" href="<?= h(url('/admin/dish.php')) ?>" data-i18n="dishes.add">Add a dish</a></p>
+  <?php if ($dishCapacity['open']): ?>
+    <p class="btn-row"><a class="btn btn-primary" href="<?= h(url('/admin/dish.php')) ?>" data-i18n="dishes.add">Add a dish</a></p>
+  <?php else: ?>
+    <p data-i18n="limits.dishFull">This restaurant already has the maximum number of dishes.</p>
+  <?php endif; ?>
   <?php foreach ($categories as $category): ?>
     <section class="card">
       <div class="card-head">
         <h2<?= bilingual_attrs((string) $category['name'], isset($category['name_es']) ? (string) $category['name_es'] : null) ?>><?= h(bilingual_text((string) $category['name'], isset($category['name_es']) ? (string) $category['name_es'] : null)) ?></h2>
-        <a href="<?= h(url('/admin/dish.php?category=' . (int) $category['id'])) ?>" data-i18n="dishes.addShort">Add dish</a>
+        <?php if ($dishCapacity['open']): ?><a href="<?= h(url('/admin/dish.php?category=' . (int) $category['id'])) ?>" data-i18n="dishes.addShort">Add dish</a><?php endif; ?>
       </div>
       <?php $rows = $byCategory[(int) $category['id']] ?? []; ?>
       <?php if (!$rows): ?>

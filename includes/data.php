@@ -1,6 +1,77 @@
 <?php
 declare(strict_types=1);
 
+function default_plan_menu_limits(): array
+{
+    return [
+        'free' => ['categories' => 1, 'dishes' => 5],
+        'basic' => ['categories' => 3, 'dishes' => 15],
+        'advanced' => ['categories' => 5, 'dishes' => null],
+        'premium' => ['categories' => null, 'dishes' => null],
+    ];
+}
+
+function plan_menu_limits(): array
+{
+    $limits = default_plan_menu_limits();
+    foreach (db()->query('SELECT plan, max_categories, max_dishes FROM plan_limits')->fetchAll() as $row) {
+        $plan = restaurant_plan((string) $row['plan']);
+        $limits[$plan] = [
+            'categories' => $row['max_categories'] === null ? null : (int) $row['max_categories'],
+            'dishes' => $row['max_dishes'] === null ? null : (int) $row['max_dishes'],
+        ];
+    }
+    return $limits;
+}
+
+function save_plan_menu_limits(array $limits): void
+{
+    $stmt = db()->prepare(
+        'INSERT INTO plan_limits (plan, max_categories, max_dishes) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE max_categories = VALUES(max_categories), max_dishes = VALUES(max_dishes)'
+    );
+    foreach (restaurant_plans() as $plan) {
+        $row = $limits[$plan] ?? ['categories' => null, 'dishes' => null];
+        $stmt->execute([$plan, $row['categories'], $row['dishes']]);
+    }
+}
+
+function restaurant_menu_cap(array $restaurant, string $kind): ?int
+{
+    $modeKey = $kind === 'dishes' ? 'dish_limit_mode' : 'category_limit_mode';
+    $valueKey = $kind === 'dishes' ? 'dish_limit' : 'category_limit';
+    $mode = (string) ($restaurant[$modeKey] ?? 'plan');
+    if ($mode === 'unlimited') {
+        return null;
+    }
+    if ($mode === 'custom') {
+        return isset($restaurant[$valueKey]) && $restaurant[$valueKey] !== null ? (int) $restaurant[$valueKey] : 0;
+    }
+    $plan = restaurant_plan(isset($restaurant['plan']) ? (string) $restaurant['plan'] : null);
+    $limits = plan_menu_limits();
+    $cap = $limits[$plan][$kind === 'dishes' ? 'dishes' : 'categories'] ?? null;
+    return $cap === null ? null : (int) $cap;
+}
+
+function restaurant_menu_count(int $restaurantId, string $kind): int
+{
+    $table = $kind === 'dishes' ? 'dishes' : 'categories';
+    $stmt = db()->prepare('SELECT COUNT(*) FROM ' . $table . ' WHERE restaurant_id = ?');
+    $stmt->execute([$restaurantId]);
+    return (int) $stmt->fetchColumn();
+}
+
+function menu_capacity(array $restaurant, string $kind): array
+{
+    $cap = restaurant_menu_cap($restaurant, $kind);
+    $used = restaurant_menu_count((int) $restaurant['id'], $kind);
+    return [
+        'cap' => $cap,
+        'used' => $used,
+        'open' => $cap === null || $used < $cap,
+    ];
+}
+
 function find_restaurant(int $id): ?array
 {
     $stmt = db()->prepare('SELECT * FROM restaurants WHERE id = ? LIMIT 1');

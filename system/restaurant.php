@@ -31,6 +31,10 @@ $form = [
     'is_published' => $restaurant ? (int) $restaurant['is_published'] === 1 : true,
     'is_active' => $restaurant ? (int) $restaurant['is_active'] === 1 : true,
     'plan' => restaurant_plan(isset($restaurant['plan']) ? (string) $restaurant['plan'] : 'free'),
+    'category_limit_mode' => in_array((string) ($restaurant['category_limit_mode'] ?? 'plan'), ['plan', 'custom', 'unlimited'], true) ? (string) $restaurant['category_limit_mode'] : 'plan',
+    'category_limit' => isset($restaurant['category_limit']) && $restaurant['category_limit'] !== null ? (string) (int) $restaurant['category_limit'] : '',
+    'dish_limit_mode' => in_array((string) ($restaurant['dish_limit_mode'] ?? 'plan'), ['plan', 'custom', 'unlimited'], true) ? (string) $restaurant['dish_limit_mode'] : 'plan',
+    'dish_limit' => isset($restaurant['dish_limit']) && $restaurant['dish_limit'] !== null ? (string) (int) $restaurant['dish_limit'] : '',
     'owner_name' => '',
     'owner_email' => '',
 ];
@@ -92,6 +96,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $form['is_published'] = post_bool('is_published');
         $form['is_active'] = post_bool('is_active');
         $form['plan'] = strtolower(trim(post('plan')));
+        $form['category_limit_mode'] = post('category_limit_mode');
+        $form['category_limit'] = trim(post('category_limit'));
+        $form['dish_limit_mode'] = post('dish_limit_mode');
+        $form['dish_limit'] = trim(post('dish_limit'));
         $form['owner_name'] = trim(strip_tags(post('owner_name')));
         $form['owner_email'] = normalize_email(post('owner_email'));
         $ownerPassword = (string) ($_POST['owner_password'] ?? '');
@@ -140,6 +148,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!in_array($form['plan'], restaurant_plans(), true)) {
             $errors['plan'] = 'Choose Free, Basic, Advanced, or Premium.';
         }
+        foreach (['category' => 'category_limit', 'dish' => 'dish_limit'] as $prefix => $field) {
+            $mode = (string) $form[$prefix . '_limit_mode'];
+            if (!in_array($mode, ['plan', 'custom', 'unlimited'], true)) {
+                $form[$prefix . '_limit_mode'] = 'plan';
+                $mode = 'plan';
+            }
+            if ($mode === 'custom') {
+                $parsed = parse_menu_cap((string) $form[$field], false);
+                if ($parsed['error'] !== null) {
+                    $errors[$field] = $parsed['error'];
+                } else {
+                    $form[$field] = (string) $parsed['value'];
+                }
+            }
+        }
 
         $wantsOwner = !$restaurant && ($form['owner_name'] !== '' || $form['owner_email'] !== '' || $ownerPassword !== '');
         if ($wantsOwner) {
@@ -176,12 +199,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $form['is_published'] ? 1 : 0,
                 $form['is_active'] ? 1 : 0,
                 $form['plan'],
+                $form['category_limit_mode'],
+                $form['category_limit_mode'] === 'custom' ? (int) $form['category_limit'] : null,
+                $form['dish_limit_mode'],
+                $form['dish_limit_mode'] === 'custom' ? (int) $form['dish_limit'] : null,
             ];
             if ($restaurant) {
                 $stmt = db()->prepare(
                     'UPDATE restaurants
                      SET name = ?, slug = ?, tagline = ?, tagline_es = ?, description = ?, description_es = ?, phone = ?, public_email = ?, address = ?, website = ?,
-                         currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, is_active = ?, plan = ?
+                         currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, is_active = ?, plan = ?,
+                         category_limit_mode = ?, category_limit = ?, dish_limit_mode = ?, dish_limit = ?
                      WHERE id = ?'
                 );
                 $values[] = (int) $restaurant['id'];
@@ -193,8 +221,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     $stmt = $pdo->prepare(
                         'INSERT INTO restaurants
-                         (name, slug, tagline, tagline_es, description, description_es, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active, plan)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                         (name, slug, tagline, tagline_es, description, description_es, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active, plan, category_limit_mode, category_limit, dish_limit_mode, dish_limit)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                     );
                     $stmt->execute($values);
                     $savedId = (int) $pdo->lastInsertId();
@@ -333,8 +361,29 @@ render_header($restaurant ? 'Edit restaurant' : 'Add restaurant', ['active' => '
           <option value="<?= h($plan) ?>" data-i18n="plan.<?= h($plan) ?>"<?= selected($form['plan'] === $plan) ?>><?= h(ucfirst($plan)) ?></option>
         <?php endforeach; ?>
       </select>
-      <p class="help" data-i18n="restaurant.categoryHelp">Every category includes the current features. Limits can be added to a category later.</p>
+      <p class="help" data-i18n="restaurant.categoryHelp">Advanced and Premium include reviews. Category and dish limits follow this category unless this restaurant has its own.</p>
       <?= field_error($errors, 'plan') ?>
+    </div>
+    <div>
+      <label for="category_limit_mode" data-i18n="limits.categories">Categories</label>
+      <select id="category_limit_mode" name="category_limit_mode">
+        <option value="plan" data-i18n="limits.modePlan"<?= selected($form['category_limit_mode'] === 'plan') ?>>Use the category default</option>
+        <option value="custom" data-i18n="limits.modeCustom"<?= selected($form['category_limit_mode'] === 'custom') ?>>Set a number for this restaurant</option>
+        <option value="unlimited" data-i18n="limits.modeUnlimited"<?= selected($form['category_limit_mode'] === 'unlimited') ?>>No limit for this restaurant</option>
+      </select>
+      <input id="category_limit" name="category_limit" type="number" min="0" max="100000" inputmode="numeric" value="<?= h((string) $form['category_limit']) ?>"<?= invalid_attr($errors, 'category_limit') ?>>
+      <?= field_error($errors, 'category_limit') ?>
+    </div>
+    <div>
+      <label for="dish_limit_mode" data-i18n="limits.dishes">Dishes</label>
+      <select id="dish_limit_mode" name="dish_limit_mode">
+        <option value="plan" data-i18n="limits.modePlan"<?= selected($form['dish_limit_mode'] === 'plan') ?>>Use the category default</option>
+        <option value="custom" data-i18n="limits.modeCustom"<?= selected($form['dish_limit_mode'] === 'custom') ?>>Set a number for this restaurant</option>
+        <option value="unlimited" data-i18n="limits.modeUnlimited"<?= selected($form['dish_limit_mode'] === 'unlimited') ?>>No limit for this restaurant</option>
+      </select>
+      <input id="dish_limit" name="dish_limit" type="number" min="0" max="100000" inputmode="numeric" value="<?= h((string) $form['dish_limit']) ?>"<?= invalid_attr($errors, 'dish_limit') ?>>
+      <?= field_error($errors, 'dish_limit') ?>
+      <p class="help" data-i18n="limits.restaurantHelp">These numbers apply only to this restaurant. The category default uses the limits for Free, Basic, Advanced, or Premium.</p>
     </div>
     <div class="checkline">
       <input id="show_unavailable" name="show_unavailable" type="checkbox" value="1"<?= checked((bool) $form['show_unavailable']) ?>>

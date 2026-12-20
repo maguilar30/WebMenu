@@ -487,6 +487,10 @@ function i18n_message_key(string $message): ?string
         'Category deleted.' => 'flash.categoryDeleted',
         'Category saved.' => 'flash.categorySaved',
         'Category added.' => 'flash.categoryAdded',
+        'This restaurant already has the maximum number of categories.' => 'limits.categoryFull',
+        'This restaurant already has the maximum number of dishes.' => 'limits.dishFull',
+        'Enter a whole number from 0 to 100000, or choose no limit.' => 'limits.badNumber',
+        'Menu limits saved.' => 'flash.limitsSaved',
         'PHP could not save the login session. Make the storage/sessions folder writable (permission 700) and try again.' => 'setup.session',
         'Database settings are missing from config/app.php.' => 'setup.dbSettings',
         'Could not connect to MySQL. Check that MariaDB is running and config/app.php matches your XAMPP account.' => 'setup.dbConnect',
@@ -528,6 +532,29 @@ function restaurant_plan(?string $plan): string
 function restaurant_accepts_reviews(array $restaurant): bool
 {
     return in_array(restaurant_plan(isset($restaurant['plan']) ? (string) $restaurant['plan'] : null), ['advanced', 'premium'], true);
+}
+
+function parse_menu_cap(string $raw, bool $unlimited): array
+{
+    if ($unlimited) {
+        return ['value' => null, 'error' => null];
+    }
+    $raw = trim($raw);
+    if ($raw === '' || preg_match('/^\d+$/', $raw) !== 1 || (int) $raw > 100000) {
+        return ['value' => null, 'error' => 'Enter a whole number from 0 to 100000, or choose no limit.'];
+    }
+    return ['value' => (int) $raw, 'error' => null];
+}
+
+function menu_capacity_html(array $capacity): string
+{
+    if ($capacity['cap'] === null) {
+        $used = (string) $capacity['used'];
+        return '<p class="help"' . i18n('limits.usageOpen', ['vars' => ['used' => $used]]) . '>' . h($used) . ' in use, with no limit</p>';
+    }
+    $used = (string) $capacity['used'];
+    $max = (string) $capacity['cap'];
+    return '<p class="help"' . i18n('limits.usage', ['vars' => ['used' => $used, 'max' => $max]]) . '>' . h($used) . ' of ' . h($max) . ' in use</p>';
 }
 
 function user_can_write_review(?array $user): bool
