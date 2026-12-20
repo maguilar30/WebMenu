@@ -10,8 +10,8 @@ The app is plain PHP 8.2 or newer (including PHP 8.5) and MySQL or MariaDB. It h
 | --- | --- |
 | Guest | Browse published menus. No account. |
 | Registered user | Same public menus, plus a saved sign-in. |
-| Restaurant admin | One restaurant only: categories, dishes, branding, logo, and that restaurant's QR code. |
-| System admin | Every restaurant, user accounts, passwords, and the homepage advertising carousel. |
+| Restaurant admin | One restaurant only: categories, dishes, branding, logo, and that restaurant's QR code. Log out is in the top bar. |
+| System admin | Every restaurant, user accounts, passwords, the homepage advertising carousel, and the site name and logo. Log out is in the top bar. |
 
 Restaurant admins cannot open another restaurant's admin pages. System admins are not tied to a restaurant.
 
@@ -22,19 +22,30 @@ Restaurant admins cannot open another restaurant's admin pages. System admins ar
 - A menu is available at `/m/{slug}` (for example `/m/harbor-and-rye`) when the restaurant is active and published.
 - The menu uses the restaurant's color, logo, contact details, categories, and dishes. Unavailable dishes can be hidden or shown as unavailable.
 - Owners and system admins can preview an unpublished menu. Guests cannot.
+- The site name and logo, set by a system admin, sit next to each other in the public header, the admin sidebar, and the menu footer. The browser tab uses `favicon.ico`.
+- On a narrow screen the header stacks: the name stays on the first row, and the links, buttons, and language menu wrap below it so they do not cover each other.
+
+## Language
+
+A language menu at the top of each page switches static labels between Spanish and English. Spanish is selected until a visitor chooses English. The browser remembers that choice.
+
+Categories and dishes store an English and a Spanish name and description. Branding stores an English and a Spanish tagline and description. The language menu switches the text guests see. A blank Spanish field shows the English text. The restaurant name, link, contact details, prices, photos, and QR code stay the same in both languages.
+
+Admin forms keep the two languages on separate tabs. The language menu translates the labels on those forms and does not swap the values typed into the fields.
 
 ## What admins manage
 
 Restaurant admin:
 
-- Categories and dishes (name, description, price, photo, availability, order)
-- Branding: name, tagline, description, logo, colors, phone, address, website, email, currency symbol, publish flag
+- Categories and dishes, each with English and Spanish name and description, plus price, photo, availability, and order
+- Branding: name, English and Spanish tagline and description, logo, colors, phone, address, website, email, currency symbol, publish flag
 - A QR code for that restaurant's public link
 - Their own account password
 
 System admin:
 
-- Create and edit restaurants, including which account owns each one
+- Create and edit restaurants, including which account owns each one, both branding languages, and a category: Free, Basic, Advanced, or Premium. Existing restaurants are Free. Every category can use the current features; the category is stored for later limits.
+- The site logo and the name shown next to it. Leave the name blank to keep WebMenu. The name can be up to 40 characters.
 - Create users and set or reset any password
 - Homepage ads: image, title, description, optional price, show or hide, order, edit, and delete
 
@@ -97,11 +108,21 @@ Reset links expire after one hour. A system admin can still set any user's passw
    - `mail.from_email` => a mailbox on that domain, such as `noreply@yourdomain.com`
    - leave `base_url` empty unless auto-detect picks the wrong folder
 
-6. Make `uploads/` writable by PHP (typically `755`). The app stores dish photos in `uploads/{restaurantId}/` and ads in `uploads/ads/`.
+6. Make `uploads/` writable by PHP (typically `755`). The app stores dish photos in `uploads/{restaurantId}/`, ads in `uploads/ads/`, and the site logo in `uploads/site/`. An existing database gains new columns the first time a page loads after an upload. Do not import `schema.sql` over that database.
 7. Turn on AutoSSL so the site is served over HTTPS, then print QR codes again. A QR code uses the address of the site where it was generated.
 8. Replace the demo passwords.
 
 `config/`, `includes/`, `sql/`, and `storage/` are blocked from the web. Session files are stored in `storage/sessions`, which is also blocked. Do not leave the local `config/app.php` (empty root password, `env` = `local`) on the public server.
+
+Changed files can be uploaded from this computer with `deploy/upload-webhostingpad.ps1`. That folder is not in git. Put the host, FTP user, password, and target folder in `deploy/environments.json`. The password can instead be the `WEBHOSTINGPAD_FTP_PASSWORD` environment variable.
+
+```powershell
+.\deploy\upload-webhostingpad.ps1 -DryRun
+.\deploy\upload-webhostingpad.ps1 -Environment production
+.\deploy\upload-webhostingpad.ps1 -Environment production -FtpUser "user@host.com" -RemoteDir "public_html/WebMenuBZ"
+```
+
+`-DryRun` lists the files and does not connect. `-FtpUser` and `-RemoteDir` override the config for one run. The script skips `config/app.php`, `storage/`, and `uploads/`.
 
 ## Layout
 
@@ -114,5 +135,7 @@ Reset links expire after one hour. A system admin can still set any user's passw
 | `includes/` | Database, auth, uploads, and page layout |
 | `config/app.php` | Environment, database, and mail |
 | `sql/schema.sql` | Fresh database and demo data |
-| `uploads/` | Logos, dish photos, and ad images |
-| `assets/` | CSS, JavaScript, and the favicon |
+| `uploads/` | Restaurant logos, the site logo, dish photos, and ad images |
+| `favicon.ico` | Icon shown in the browser tab |
+| `assets/` | CSS and JavaScript, including the language menu |
+| `deploy/` | Local WebhostingPad upload script and FTP settings. Not in git. |
