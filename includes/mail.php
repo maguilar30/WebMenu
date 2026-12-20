@@ -282,6 +282,94 @@ function send_password_reset_email(string $to, string $link): bool
     );
 }
 
+/**
+ * @return array{to: string, subject: string, plain_subject: string, body: string, html: string, headers: string, envelope: string}|null
+ */
+function build_comment_reply_mail(string $to, string $name, string $comment, string $reply, string $fromLabel = '', string $logoPath = ''): ?array
+{
+    $sender = mail_sender();
+    if (config('env') === 'local' && $sender === null) {
+        $sender = ['email' => 'local@localhost', 'name' => site_brand_name()];
+    }
+    $to = normalize_email($to);
+    $name = trim(preg_replace('/[\r\n\x00]+/', ' ', $name) ?? '');
+    $comment = trim(str_replace(["\r\n", "\r"], "\n", $comment));
+    $reply = trim(str_replace(["\r\n", "\r"], "\n", $reply));
+    $fromLabel = trim(preg_replace('/[\r\n\x00]+/', ' ', $fromLabel) ?? '');
+    if ($sender === null || $name === '' || $comment === '' || $reply === '' || validate_email($to) !== null || preg_match('/[\r\n]/', $to) === 1) {
+        return null;
+    }
+    $app = $fromLabel !== '' ? $fromLabel : site_brand_name();
+    if (preg_match('/[\r\n]/', $app) === 1) {
+        return null;
+    }
+    $subject = 'Respuesta de ' . $app;
+    $commentPlain = str_replace("\n", "\r\n", $comment);
+    $replyPlain = str_replace("\n", "\r\n", $reply);
+    $body = "Hola " . $name . ",\r\n\r\n"
+        . $replyPlain . "\r\n\r\n"
+        . "Tu comentario:\r\n" . $commentPlain . "\r\n\r\n"
+        . "---\r\n\r\n"
+        . "Hello " . $name . ",\r\n\r\n"
+        . $replyPlain . "\r\n\r\n"
+        . "Your comment:\r\n" . $commentPlain . "\r\n";
+    if ($fromLabel === '') {
+        $logoPath = (string) (site_setting('logo_path') ?? '');
+    }
+    $logoUrl = $logoPath !== '' ? mail_public_url(upload_url($logoPath)) : '';
+    return mail_message($sender, $to, $subject, $body, comment_reply_html($app, $name, $comment, $reply, $logoUrl));
+}
+
+function comment_reply_html(string $app, string $name, string $comment, string $reply, string $logoUrl): string
+{
+    $appHtml = h($app);
+    $nameHtml = h($name);
+    $replyHtml = nl2br(h($reply));
+    $commentHtml = nl2br(h($comment));
+    $logo = '';
+    if ($logoUrl !== '') {
+        $logo = '<img src="' . h($logoUrl) . '" alt="' . $appHtml . '" width="40" height="40" style="display:block;width:40px;height:40px;border:0;border-radius:8px;background:#ffffff;">';
+    }
+    return '<!DOCTYPE html><html lang="es"><body style="margin:0;padding:0;background:#f3eee6;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3eee6;margin:0;padding:0;">'
+        . '<tr><td align="center" style="padding:32px 16px;">'
+        . '<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;background:#fffdf9;border:1px solid #e4d9cb;border-radius:16px;overflow:hidden;">'
+        . '<tr><td style="padding:20px 28px;background:#fffdf9;border-bottom:1px solid #e4d9cb;">'
+        . '<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+        . ($logo !== '' ? '<td style="padding-right:12px;vertical-align:middle;">' . $logo . '</td>' : '')
+        . '<td style="vertical-align:middle;font-family:Georgia,Palatino,serif;font-size:22px;line-height:1.2;color:#221c16;">' . $appHtml . '</td>'
+        . '</tr></table></td></tr>'
+        . '<tr><td style="height:4px;background:#c6532a;font-size:0;line-height:0;">&nbsp;</td></tr>'
+        . '<tr><td style="padding:28px 28px 8px;font-family:Segoe UI,Arial,sans-serif;color:#221c16;font-size:16px;line-height:1.55;">'
+        . '<h1 style="margin:0 0 12px;font-family:Georgia,Palatino,serif;font-size:28px;line-height:1.2;font-weight:560;color:#221c16;">Hola, ' . $nameHtml . '</h1>'
+        . '<p style="margin:0 0 14px;">' . $replyHtml . '</p>'
+        . '<p style="margin:0 0 8px;color:#6d6258;">Tu comentario</p>'
+        . '<p style="margin:0 0 22px;">' . $commentHtml . '</p>'
+        . '</td></tr>'
+        . '<tr><td style="padding:22px 28px 28px;font-family:Segoe UI,Arial,sans-serif;color:#6d6258;font-size:15px;line-height:1.55;">'
+        . '<p style="margin:0 0 8px;color:#221c16;"><strong>Hello, ' . $nameHtml . '</strong></p>'
+        . '<p style="margin:0 0 14px;">' . $replyHtml . '</p>'
+        . '<p style="margin:0;">Your comment: ' . $commentHtml . '</p>'
+        . '</td></tr>'
+        . '<tr><td style="padding:16px 28px;background:#f3eee6;font-family:Segoe UI,Arial,sans-serif;font-size:13px;line-height:1.4;color:#6d6258;">' . $appHtml . '</td></tr>'
+        . '</table></td></tr></table></body></html>';
+}
+
+function send_comment_reply_email(string $to, string $name, string $comment, string $reply, string $fromLabel = '', string $logoPath = ''): bool
+{
+    $message = build_comment_reply_mail($to, $name, $comment, $reply, $fromLabel, $logoPath);
+    if ($message === null || $message['envelope'] === '-f local@localhost') {
+        return false;
+    }
+    return @mail(
+        $message['to'],
+        $message['subject'],
+        $message['body'],
+        $message['headers'],
+        $message['envelope']
+    );
+}
+
 function send_welcome_email(string $to, string $name, string $restaurantName = '', string $restaurantLogoPath = ''): bool
 {
     $message = build_welcome_mail($to, $name, $restaurantName, $restaurantLogoPath);

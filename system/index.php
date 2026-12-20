@@ -5,37 +5,81 @@ require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
 require_role('system_admin');
 
+$errors = [];
+$socialValues = [];
+foreach (site_social_networks() as $network => $meta) {
+    $socialValues[$network] = site_setting('site_' . $network) ?? '';
+}
+$contact = [
+    'phone' => site_setting('site_phone') ?? '',
+    'address' => site_setting('site_address') ?? '',
+    'email' => site_setting('site_email') ?? '',
+    'website' => site_setting('site_website') ?? '',
+];
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $name = post('site_name');
     if (mb_strlen($name) > 40) {
-        flash('error', 'The site name must be 40 characters or fewer.', 'err.siteName');
-        redirect(url('/system/index.php'));
+        $errors['site_name'] = 'The site name must be 40 characters or fewer.';
     }
     $name = plain($name, 40);
-    $logo = site_setting('logo_path');
-    try {
-        set_site_setting('site_name', $name === '' ? null : $name);
-        $uploaded = optional_upload('logo', 'site');
-        if ($uploaded !== null) {
-            delete_upload($logo);
-            set_site_setting('logo_path', $uploaded);
-            flash('success', 'Site logo saved.', 'flash.siteLogo');
-        } elseif (post_bool('remove_logo')) {
-            delete_upload($logo);
-            set_site_setting('logo_path', null);
-            flash('success', 'Site logo removed.', 'flash.siteLogoRemoved');
-        } else {
-            flash('success', 'Site name saved.', 'flash.siteName');
+    foreach (array_keys(site_social_networks()) as $network) {
+        $socialValues[$network] = trim(post($network));
+        if ($socialValues[$network] !== '' && safe_social_link($network, $socialValues[$network]) === null) {
+            $errors[$network] = social_link_error($network);
         }
-    } catch (RuntimeException $e) {
-        flash('error', $e->getMessage());
     }
-    redirect(url('/system/index.php'));
+    $contact = [
+        'phone' => trim(strip_tags(post('phone'))),
+        'address' => trim(strip_tags(post('address'))),
+        'email' => normalize_email(post('email')),
+        'website' => trim(post('website')),
+    ];
+    if (strlen($contact['phone']) > 40) {
+        $errors['phone'] = 'Keep the phone number to 40 characters or fewer.';
+    }
+    if (strlen($contact['address']) > 255) {
+        $errors['address'] = 'Keep the address to 255 characters or fewer.';
+    }
+    if ($contact['email'] !== '' && validate_email($contact['email']) !== null) {
+        $errors['email'] = 'Enter a valid public email, or leave it blank.';
+    }
+    if ($contact['website'] !== '' && safe_website($contact['website']) === null) {
+        $errors['website'] = 'Enter a full http:// or https:// address, or leave it blank.';
+    }
+    if (!$errors) {
+        $logo = site_setting('logo_path');
+        try {
+            set_site_setting('site_name', $name === '' ? null : $name);
+            foreach ($socialValues as $network => $value) {
+                set_site_setting('site_' . $network, $value === '' ? null : safe_social_link($network, $value));
+            }
+            set_site_setting('site_phone', $contact['phone'] !== '' ? $contact['phone'] : null);
+            set_site_setting('site_address', $contact['address'] !== '' ? $contact['address'] : null);
+            set_site_setting('site_email', $contact['email'] !== '' ? $contact['email'] : null);
+            set_site_setting('site_website', $contact['website'] !== '' ? safe_website($contact['website']) : null);
+            $uploaded = optional_upload('logo', 'site');
+            if ($uploaded !== null) {
+                delete_upload($logo);
+                set_site_setting('logo_path', $uploaded);
+                flash('success', 'Site logo saved.', 'flash.siteLogo');
+            } elseif (post_bool('remove_logo')) {
+                delete_upload($logo);
+                set_site_setting('logo_path', null);
+                flash('success', 'Site logo removed.', 'flash.siteLogoRemoved');
+            } else {
+                flash('success', 'Site name saved.', 'flash.siteName');
+            }
+        } catch (RuntimeException $e) {
+            flash('error', $e->getMessage());
+        }
+        redirect(url('/system/index.php'));
+    }
 }
 
 $logoPath = site_setting('logo_path');
-$siteName = site_setting('site_name') ?? '';
+$siteName = $_SERVER['REQUEST_METHOD'] === 'POST' ? plain(post('site_name'), 40) : (site_setting('site_name') ?? '');
 
 $stats = db()->query(
     'SELECT
@@ -63,8 +107,44 @@ render_header('Overview', ['active' => 'overview', 'i18n' => 'nav.overview']);
   <h2 data-i18n="overview.logo">Site logo</h2>
   <div>
     <label for="site_name" data-i18n="overview.siteName">Name</label>
-    <input id="site_name" name="site_name" type="text" maxlength="40" value="<?= h($siteName) ?>">
+    <input id="site_name" name="site_name" type="text" maxlength="40" value="<?= h($siteName) ?>"<?= invalid_attr($errors, 'site_name') ?>>
     <p class="help" data-i18n="overview.siteNameHelp">Shown next to the logo. Leave blank to use WebMenu.</p>
+    <?= field_error($errors, 'site_name') ?>
+  </div>
+  <div>
+    <h2 data-i18n="brand.social">Social networks</h2>
+    <p class="help" data-i18n="overview.socialHelp">These icons appear on the home page. Leave one blank to hide it.</p>
+  </div>
+  <?php foreach (site_social_networks() as $network => $meta): ?>
+    <div>
+      <label for="<?= h($network) ?>" data-i18n="brand.<?= h($network) ?>"><?= h($meta['label']) ?></label>
+      <input id="<?= h($network) ?>" name="<?= h($network) ?>" type="url" maxlength="255" placeholder="https://" value="<?= h($socialValues[$network]) ?>"<?= invalid_attr($errors, $network) ?>>
+      <?= field_error($errors, $network) ?>
+    </div>
+  <?php endforeach; ?>
+  <div>
+    <h2 data-i18n="home.contact">Contact</h2>
+    <p class="help" data-i18n="overview.contactHelp">Shown on the home page. Leave a field blank to hide it.</p>
+  </div>
+  <div>
+    <label for="phone" data-i18n="brand.phone">Phone</label>
+    <input id="phone" name="phone" maxlength="40" value="<?= h($contact['phone']) ?>"<?= invalid_attr($errors, 'phone') ?>>
+    <?= field_error($errors, 'phone') ?>
+  </div>
+  <div>
+    <label for="address" data-i18n="brand.address">Address</label>
+    <input id="address" name="address" maxlength="255" value="<?= h($contact['address']) ?>"<?= invalid_attr($errors, 'address') ?>>
+    <?= field_error($errors, 'address') ?>
+  </div>
+  <div>
+    <label for="email" data-i18n="home.email">Email</label>
+    <input id="email" name="email" type="email" maxlength="190" value="<?= h($contact['email']) ?>"<?= invalid_attr($errors, 'email') ?>>
+    <?= field_error($errors, 'email') ?>
+  </div>
+  <div>
+    <label for="website" data-i18n="brand.website">Website</label>
+    <input id="website" name="website" type="url" maxlength="255" placeholder="https://" value="<?= h($contact['website']) ?>"<?= invalid_attr($errors, 'website') ?>>
+    <?= field_error($errors, 'website') ?>
   </div>
   <div>
     <label for="logo" data-i18n="brand.logo">Logo</label>

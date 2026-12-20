@@ -32,6 +32,12 @@ CREATE TABLE restaurants (
   public_email VARCHAR(190) NULL,
   address VARCHAR(255) NULL,
   website VARCHAR(255) NULL,
+  social_facebook VARCHAR(255) NULL,
+  social_instagram VARCHAR(255) NULL,
+  social_tiktok VARCHAR(255) NULL,
+  social_waze VARCHAR(255) NULL,
+  social_whatsapp VARCHAR(255) NULL,
+  social_ubereats VARCHAR(255) NULL,
   currency_symbol VARCHAR(8) NOT NULL DEFAULT '$',
   primary_color CHAR(7) NOT NULL DEFAULT '#9a3412',
   show_unavailable TINYINT(1) NOT NULL DEFAULT 1,
@@ -125,6 +131,25 @@ INSERT INTO plan_limits (plan, max_categories, max_dishes) VALUES
 CREATE TABLE settings (
   setting_key VARCHAR(40) PRIMARY KEY,
   setting_value VARCHAR(255) NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE comments (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  restaurant_id INT UNSIGNED NULL,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(190) NOT NULL,
+  phone VARCHAR(40) NULL,
+  message TEXT NOT NULL,
+  ip_address VARCHAR(45) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reply_message TEXT NULL,
+  replied_at DATETIME NULL,
+  replied_by INT UNSIGNED NULL,
+  KEY idx_comments_created (created_at),
+  KEY idx_comments_replied (replied_at),
+  KEY idx_comments_restaurant (restaurant_id, created_at),
+  CONSTRAINT fk_comments_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
+  CONSTRAINT fk_comments_replied_by FOREIGN KEY (replied_by) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE login_attempts (

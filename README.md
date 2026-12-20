@@ -8,10 +8,10 @@ The app is plain PHP 8.2 or newer (including PHP 8.5) and MySQL or MariaDB. It h
 
 | Role | What they can do |
 | --- | --- |
-| Guest | Browse published menus. No account. Guests must sign in before they can write a review. |
+| Guest | Browse published menus. No account. Guests must sign in before they can write a review. Anyone can send a comment to the site or to a restaurant without an account. |
 | Registered user | Same public menus, plus a saved sign-in. A customer can belong to one restaurant, several, or none, and can join or leave a published restaurant. Registered customers are the only people who can write restaurant and dish reviews. |
-| Restaurant admin | One restaurant only: categories, dishes, branding, logo, that restaurant's QR code, the customers registered with it, a change log, and, on Advanced and Premium, the review dashboards. Owners cannot write reviews. The person's name in the top bar opens their account, and log out sits beside it. |
-| System admin | Every restaurant, user accounts, passwords, which restaurants a customer belongs to, the homepage advertising carousel, the site name and logo, a change log for every restaurant, and every restaurant and dish review. System admins cannot write reviews. The person's name in the top bar opens their account, and log out sits beside it. |
+| Restaurant admin | One restaurant only: categories, dishes, branding, social links, logo, that restaurant's QR code, the customers registered with it, comments sent from its menu, a change log, and, on Advanced and Premium, the review dashboards. Owners cannot write reviews. The person's name in the top bar opens their account, and log out sits beside it. |
+| System admin | Every restaurant, user accounts, passwords, which restaurants a customer belongs to, the homepage advertising carousel, the site name, logo, social links, and contact details, comments sent to the site and to every restaurant, a change log for every restaurant, and every restaurant and dish review. System admins cannot write reviews. The person's name in the top bar opens their account, and log out sits beside it. |
 
 Restaurant admins cannot open another restaurant's admin pages. System admins are not tied to a restaurant.
 
@@ -19,15 +19,21 @@ Restaurant admins cannot open another restaurant's admin pages. System admins ar
 
 - Homepage lists published restaurants and can be searched by name or address.
 - Guests and registered users see an advertising carousel on the homepage. Admins see the directory without the carousel.
+- Social icons for the site appear on the homepage when a system admin has saved them. The networks are Facebook, Instagram, TikTok, Waze, and WhatsApp. A blank field hides that icon.
+- A contact block under the restaurant list shows the site phone, address, email, and website that were filled in. The whole block stays hidden when every field is blank. **Send a comment** opens the contact page.
+- The contact page repeats those details and accepts a comment for the people who run the site. Name, email, and the comment are required. Phone is optional.
 - A menu is available at `/m/{slug}` (for example `/m/harbor-and-rye`) when the restaurant is active, published, and today's date falls on or between the plan's start and finish.
-- The menu uses the restaurant's color, logo, contact details, categories, and dishes. Unavailable dishes can be hidden or shown as unavailable.
+- The menu uses the restaurant's color, logo, contact details, social links, categories, and dishes. Unavailable dishes can be hidden or shown as unavailable.
+- Restaurant social icons are Facebook, Instagram, TikTok, Waze, WhatsApp, and Uber Eats. An icon appears only when that link is saved.
 - Category buttons sit above the dishes. The first click shows only that category. Clicking the same category again shows every category. Clicking a different category switches the filter.
 - Owners and system admins can still open a menu that guests cannot see, including one that is unpublished or outside its plan dates.
 - The site name and logo, set by a system admin, sit next to each other in the public header, the admin sidebar, and the menu footer. The browser tab uses `favicon.ico`.
 - Links and buttons in the public header and the admin top bar carry an icon for that action. A signed-in person's name is the link to their account. There is no separate Account link.
 - On a narrow screen the header stacks: the name stays on the first row, and the links, buttons, and language menu wrap below it so they do not cover each other.
 - On a restaurant menu, a signed-in customer who is not already registered with that restaurant sees **Register with this restaurant** under the name. Guests still use **Register**.
-- Advanced and Premium restaurants show a review count on the menu and a page at `/m/{slug}/reviews` (for example `/m/harbor-and-rye/reviews`). Each dish shows its star average beside the name. The written reviews and the form stay closed until the visitor opens **Reviews** on that dish.
+- Advanced and Premium restaurants show the average stars and the review count before **Write a review**, and a page at `/m/{slug}/reviews` (for example `/m/harbor-and-rye/reviews`). The count and the average open that page. Each dish shows its star average beside the name. The written reviews and the form stay closed until the visitor opens **Reviews** on that dish.
+- **Send a comment** sits beside **Write a review**. It has its own icon and fill. On a menu that does not take reviews, only the comment button is shown. The form is at the bottom of the menu. Name, email, and the comment are required. Phone is optional.
+- Each dish can be shared to Facebook, Instagram, X, WhatsApp, email, Telegram, and Pinterest, or the link can be copied. The dish address is `/m/{slug}/dish/{id}`. On a private address such as localhost, Facebook and Instagram cannot attach that link, so the address is copied and a note says where to paste it.
 
 ## Reviews
 
@@ -37,6 +43,8 @@ A registered customer can publish more than one review of a restaurant and of ea
 
 An unavailable dish keeps the reviews it already has, and its average stays next to the name. It does not accept a new review. A dish hidden from the menu is not listed.
 
+On the menu, the average stars and the number of reviews come before **Write a review**. Both open the public reviews page.
+
 The public page and the restaurant owner's dashboards hide the name when the customer chose to publish without one. The system administrator always sees the customer's name and email, plus whether the review was anonymous.
 
 Both owner dashboards filter as soon as a dropdown changes, and the average and count follow the filter:
@@ -45,6 +53,16 @@ Both owner dashboards filter as soon as a dropdown changes, and the average and 
 - Dish reviews: the same filters, plus the dish. Reviews of unavailable dishes stay in the list and are marked unavailable.
 
 The system administrator has the same filters, plus the restaurant, and choosing a customer includes that customer's anonymous reviews.
+
+## Comments
+
+Anyone can send a comment without an account. Name and email are required. Phone is optional. The comment can be up to 2000 characters. The same visitor can send up to five comments an hour to the site, and up to five an hour to each restaurant. Those limits are counted separately.
+
+The contact page is for the people who run the site. Each restaurant menu has its own form.
+
+**Comments** in the restaurant admin menu lists only that restaurant. **Comments** in the system admin menu lists the site and every restaurant. Each comment is labeled **Administrators** or with the restaurant name. The system list has a place filter: all comments, only the administrators, or one restaurant. Both lists also filter by name, email, and whether a reply has been sent. The filters apply as soon as a field changes.
+
+The reply box stays closed until the arrow is opened. A reply is emailed to the address on the comment and stored with it. A comment can be answered again. A restaurant reply uses that restaurant's name. On a local copy the message is shown on the page instead of being emailed. On the live site the comment is marked answered only after the email is sent.
 
 ## Restaurant membership
 
@@ -78,12 +96,13 @@ Admin forms keep the two languages on separate tabs. The language menu translate
 Restaurant admin:
 
 - Categories and dishes, each with English and Spanish name and description, plus price, photo, availability, and order. A restaurant can add categories and dishes only while it is under its limit. Items already saved stay, and they can still be edited. The add form stays hidden once the limit is reached.
-- Branding: name, English and Spanish tagline and description, logo, colors, phone, address, website, email, currency symbol, publish flag
+- Branding: name, English and Spanish tagline and description, logo, colors, phone, address, website, email, currency symbol, publish flag, and links for Facebook, Instagram, TikTok, Waze, WhatsApp, and Uber Eats. A blank link hides that icon on the menu.
 - A QR code for that restaurant's public link
 - Their own account password
 - A read-only plan on the dashboard: the name (Free, Basic, Advanced, or Premium), the date it begins, the date it finishes, and whether it is current, has not begun, or has finished
 - The customers registered with that restaurant, listed on the dashboard
 - A change log for that restaurant
+- Comments sent from that restaurant's menu, with a reply by email
 - On Advanced and Premium: dashboards for restaurant reviews and dish reviews
 
 The admin sidebar shows an icon beside each item and lists the items A–Z in the language currently selected. **View menu** opens that restaurant's public menu in a new tab. A system admin sees **Public directory** in the same list.
@@ -93,12 +112,13 @@ System admin:
 - Create and edit restaurants, including which account owns each one, both branding languages, and a category: Free, Basic, Advanced, or Premium. Existing restaurants are Free. Reviews are available only to Advanced and Premium. For categories and for dishes, a restaurant can use the category default, a number of its own, or no limit.
 - The dates a plan begins and finishes. A new restaurant starts with one year, from today through the same date next year. Both dates can be changed, and the finish must be on or after the start. The restaurant list shows those dates. A restaurant outside them is marked outside the plan and is hidden from guests.
 - Menu limits, under **Limits**, set those category defaults. A blank field means no limit. The defaults are Free 1 category and 5 dishes, Basic 3 and 15, Advanced 5 categories and no dish limit, and Premium no limit.
-- The site logo and the name shown next to it. Leave the name blank to keep WebMenu. The name can be up to 40 characters.
+- The site logo and the name shown next to it. Leave the name blank to keep WebMenu. The name can be up to 40 characters. On the same page, after the name: the site social links, then phone, address, email, and website. Empty social and contact fields are hidden on the homepage.
 - Create users and set or reset any password. The user list filters by name, email, and role as soon as the field changes, and shows the restaurants a customer belongs to.
 - Choose the restaurants a registered customer belongs to
 - A change log for every restaurant, with the same filters plus the restaurant
 - Homepage ads: image, title, description, optional price, show or hide, order, edit, and delete. The list filters by title, description, whether the ad is in the carousel, and whether it has a price, as soon as a field changes.
 - Dashboards for every restaurant review and every dish review. The customer stays visible when a review was published without a name.
+- Every comment, from the contact page and from restaurant menus. Filter by place, name, email, and status, and reply by email. A reply to a restaurant comment is sent in that restaurant's name.
 
 Photos are JPG, PNG, WEBP, or GIF, up to 5 MB and 8000 pixels on a side. The app asks PHP to allow uploads up to 8 MB (`upload_max_filesize`) and forms up to 16 MB (`post_max_size`).
 
@@ -140,10 +160,10 @@ Harbor & Rye is at `/m/harbor-and-rye`. Mesa Verde is at `/m/mesa-verde`.
 
 ## Email
 
-Welcome and password-reset messages use the site name and logo. Spanish comes first and English follows. A welcome sent from a restaurant's registration link also names that restaurant and shows its logo when one is on file. If the restaurant has no logo, the message shows the restaurant's initial. A registration that is not tied to a restaurant has no restaurant block.
+Welcome, password-reset, and comment-reply messages use the site name and logo. Spanish comes first and English follows. A welcome sent from a restaurant's registration link also names that restaurant and shows its logo when one is on file. If the restaurant has no logo, the message shows the restaurant's initial. A registration that is not tied to a restaurant has no restaurant block. A reply to a restaurant comment uses that restaurant's name, and its logo when one is on file.
 
-- With `env` set to `local`, mail is not sent. After registration, the next page shows the welcome message. On the forgot-password page, a matching account shows the reset message and a button that opens the reset link.
-- With `env` set to `production`, the app sends both messages with PHP `mail()`. Set `mail.from_email` to a real mailbox on the hosted domain (the envelope sender is that address). If the welcome message cannot be sent, the account is still created and the page says so. If the reset message cannot be sent, the reset is cancelled and the page asks you to fix the From address or have a system admin set the password.
+- With `env` set to `local`, mail is not sent. After registration, the next page shows the welcome message. On the forgot-password page, a matching account shows the reset message and a button that opens the reset link. A comment reply is shown on the comments page.
+- With `env` set to `production`, the app sends these messages with PHP `mail()`. Set `mail.from_email` to a real mailbox on the hosted domain (the envelope sender is that address). If the welcome message cannot be sent, the account is still created and the page says so. If the reset message cannot be sent, the reset is cancelled and the page asks you to fix the From address or have a system admin set the password. If a comment reply cannot be sent, the comment stays unanswered.
 
 Reset links expire after one hour. A system admin can still set any user's password directly.
 
@@ -161,7 +181,7 @@ Reset links expire after one hour. A system admin can still set any user's passw
    - `mail.from_email` => a mailbox on that domain, such as `noreply@yourdomain.com`
    - leave `base_url` empty unless auto-detect picks the wrong folder
 
-6. Make `uploads/` writable by PHP (typically `755`). The app stores dish photos in `uploads/{restaurantId}/`, ads in `uploads/ads/`, and the site logo in `uploads/site/`. An existing database gains new columns the first time a page loads after an upload. Do not import `schema.sql` over that database.
+6. Make `uploads/` writable by PHP (typically `755`). The app stores dish photos in `uploads/{restaurantId}/`, ads in `uploads/ads/`, and the site logo in `uploads/site/`. An existing database gains new columns, including the comments table, the first time a page loads after an upload. Do not import `schema.sql` over that database.
 7. Turn on AutoSSL so the site is served over HTTPS, then print QR codes again. A QR code uses the address of the site where it was generated.
 8. Replace the demo passwords.
 
@@ -181,10 +201,10 @@ Changed files can be uploaded from this computer with `deploy/upload-webhostingp
 
 | Path | Purpose |
 | --- | --- |
-| `index.php`, `menu.php`, `reviews.php` | Public directory, a restaurant menu, and that restaurant's reviews |
+| `index.php`, `menu.php`, `reviews.php`, `contact.php` | Public directory, a restaurant menu, that restaurant's reviews, and the site contact page |
 | `login.php`, `register.php`, `account.php`, `forgot-password.php`, `reset-password.php` | Accounts |
-| `admin/` | Restaurant admin, including the change log and the review dashboards |
-| `system/` | System admin, including ads, menu limits, the change log, and the review dashboards |
+| `admin/` | Restaurant admin, including the change log, comments, and the review dashboards |
+| `system/` | System admin, including ads, menu limits, the change log, comments, and the review dashboards |
 | `includes/` | Database, auth, uploads, and page layout |
 | `config/app.php` | Environment, database, and mail |
 | `sql/schema.sql` | Fresh database and demo data |

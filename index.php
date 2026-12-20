@@ -57,6 +57,15 @@ render_header('Restaurants', ['active' => 'restaurants', 'i18n' => 'nav.restaura
   </div>
 <?php endif; ?>
 
+<?php $siteSocials = site_social_links(); ?>
+<?php if ($siteSocials): ?>
+  <ul class="site-social">
+    <?php foreach ($siteSocials as $social): ?>
+      <li><a href="<?= h($social['url']) ?>" target="_blank" rel="noopener noreferrer" title="<?= h($social['label']) ?>"<?= i18n_title('brand.' . $social['key']) ?>><?= social_icon($social['key'], $social['label']) ?></a></li>
+    <?php endforeach; ?>
+  </ul>
+<?php endif; ?>
+
 <form class="search-bar" method="get" action="<?= h(url('/index.php')) ?>">
   <label class="sr-only" for="q" data-i18n="home.searchLabel">Search restaurants</label>
   <input id="q" name="q" value="<?= h($search) ?>" data-i18n-placeholder="home.searchPlaceholder" placeholder="Search by name or address" maxlength="80">
@@ -92,5 +101,31 @@ render_header('Restaurants', ['active' => 'restaurants', 'i18n' => 'nav.restaura
       </a>
     <?php endforeach; ?>
   </div>
+<?php endif; ?>
+<?php
+  $contact = site_contact();
+  $contactShown = array_filter($contact, static fn (string $value): bool => $value !== '');
+?>
+<?php if ($contactShown): ?>
+  <section class="site-contact card">
+    <h2 data-i18n="home.contact">Contact</h2>
+    <ul class="site-contact-list">
+      <?php if ($contact['phone'] !== ''): ?>
+        <li><span data-i18n="brand.phone">Phone</span> <a href="<?= h(tel_href($contact['phone'])) ?>"><?= h($contact['phone']) ?></a></li>
+      <?php endif; ?>
+      <?php if ($contact['address'] !== ''): ?>
+        <li><span data-i18n="brand.address">Address</span> <?= h($contact['address']) ?></li>
+      <?php endif; ?>
+      <?php if ($contact['email'] !== ''): ?>
+        <li><span data-i18n="home.email">Email</span> <a href="mailto:<?= h($contact['email']) ?>"><?= h($contact['email']) ?></a></li>
+      <?php endif; ?>
+      <?php if ($contact['website'] !== ''): ?>
+        <li><span data-i18n="brand.website">Website</span> <a href="<?= h($contact['website']) ?>" target="_blank" rel="noopener noreferrer"><?= h(preg_replace('#^https?://#', '', $contact['website']) ?? $contact['website']) ?></a></li>
+      <?php endif; ?>
+    </ul>
+    <p class="site-contact-action"><a class="btn btn-small btn-primary" href="<?= h(url('/contact.php')) ?>" data-i18n="contact.send">Send a comment</a></p>
+  </section>
+<?php else: ?>
+  <p class="site-contact-action"><a class="btn btn-small btn-primary" href="<?= h(url('/contact.php')) ?>" data-i18n="contact.send">Send a comment</a></p>
 <?php endif; ?>
 <?php render_footer(); ?>

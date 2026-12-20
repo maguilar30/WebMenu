@@ -374,6 +374,11 @@ function i18n_placeholder(string $key): string
     return ' data-i18n-placeholder="' . h($key) . '"';
 }
 
+function i18n_title(string $key): string
+{
+    return ' data-i18n-title="' . h($key) . '"';
+}
+
 function i18n_aria(string $key, array $vars = []): string
 {
     $html = ' data-i18n-aria="' . h($key) . '"';
@@ -438,6 +443,12 @@ function i18n_message_key(string $message): ?string
         'Enter a valid public email, or leave it blank.' => 'err.publicEmail',
         'Keep the address to 255 characters or fewer.' => 'err.address',
         'Enter a full http:// or https:// address, or leave it blank.' => 'err.website',
+        'Enter a facebook.com, fb.com, or fb.me address, or leave it blank.' => 'err.facebook',
+        'Enter an instagram.com address, or leave it blank.' => 'err.instagram',
+        'Enter a tiktok.com address, or leave it blank.' => 'err.tiktok',
+        'Enter a waze.com address, or leave it blank.' => 'err.waze',
+        'Enter a wa.me or whatsapp.com address, or leave it blank.' => 'err.whatsapp',
+        'Enter an ubereats.com address, or leave it blank.' => 'err.ubereats',
         'Enter a symbol such as $ or €.' => 'err.currency',
         'Choose a color.' => 'err.color',
         'Choose Free, Basic, Advanced, or Premium.' => 'err.plan',
@@ -446,6 +457,11 @@ function i18n_message_key(string $message): ?string
         'The plan must finish on or after the day it begins.' => 'err.planOrder',
         'Choose a rating from 1 to 5.' => 'err.rating',
         'Keep the comment to 1000 characters or fewer.' => 'err.reviewBody',
+        'Enter a comment (2000 characters or fewer).' => 'err.commentBody',
+        'Please wait before sending another comment.' => 'err.commentWait',
+        'Write a reply (4000 characters or fewer).' => 'err.commentReply',
+        'That comment could not be found.' => 'err.commentMissing',
+        'The reply email could not be sent.' => 'err.commentMail',
         'Enter the owner name.' => 'err.ownerName',
         'That email is already used.' => 'err.emailUsedShort',
         'Enter a name (120 characters or fewer).' => 'err.userName',
@@ -672,6 +688,113 @@ function safe_website(?string $url): ?string
         return null;
     }
     return $url;
+}
+
+function social_networks(): array
+{
+    return [
+        'facebook' => ['label' => 'Facebook', 'hosts' => ['facebook.com', 'fb.com', 'fb.me']],
+        'instagram' => ['label' => 'Instagram', 'hosts' => ['instagram.com']],
+        'tiktok' => ['label' => 'TikTok', 'hosts' => ['tiktok.com']],
+        'waze' => ['label' => 'Waze', 'hosts' => ['waze.com']],
+        'whatsapp' => ['label' => 'WhatsApp', 'hosts' => ['wa.me', 'whatsapp.com']],
+        'ubereats' => ['label' => 'Uber Eats', 'hosts' => ['ubereats.com']],
+    ];
+}
+
+function social_link_error(string $network): string
+{
+    return match ($network) {
+        'facebook' => 'Enter a facebook.com, fb.com, or fb.me address, or leave it blank.',
+        'instagram' => 'Enter an instagram.com address, or leave it blank.',
+        'tiktok' => 'Enter a tiktok.com address, or leave it blank.',
+        'waze' => 'Enter a waze.com address, or leave it blank.',
+        'whatsapp' => 'Enter a wa.me or whatsapp.com address, or leave it blank.',
+        'ubereats' => 'Enter an ubereats.com address, or leave it blank.',
+        default => 'Enter a full http:// or https:// address, or leave it blank.',
+    };
+}
+
+function safe_social_link(string $network, ?string $url): ?string
+{
+    $networks = social_networks();
+    if (!isset($networks[$network])) {
+        return null;
+    }
+    $url = trim((string) $url);
+    if ($url === '' || strlen($url) > 255) {
+        return null;
+    }
+    $url = safe_website($url);
+    if ($url === null) {
+        return null;
+    }
+    $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+    if (str_starts_with($host, 'www.')) {
+        $host = substr($host, 4);
+    }
+    foreach ($networks[$network]['hosts'] as $allowed) {
+        if ($host === $allowed || str_ends_with($host, '.' . $allowed)) {
+            return $url;
+        }
+    }
+    return null;
+}
+
+function restaurant_social_links(array $restaurant): array
+{
+    $links = [];
+    foreach (social_networks() as $key => $network) {
+        $url = safe_social_link($key, isset($restaurant['social_' . $key]) ? (string) $restaurant['social_' . $key] : null);
+        if ($url === null) {
+            continue;
+        }
+        $links[] = ['key' => $key, 'label' => $network['label'], 'url' => $url];
+    }
+    return $links;
+}
+
+function site_social_networks(): array
+{
+    $networks = social_networks();
+    $keys = ['facebook', 'instagram', 'tiktok', 'waze', 'whatsapp'];
+    $selected = [];
+    foreach ($keys as $key) {
+        if (isset($networks[$key])) {
+            $selected[$key] = $networks[$key];
+        }
+    }
+    return $selected;
+}
+
+function site_contact(): array
+{
+    $phone = trim(strip_tags((string) (site_setting('site_phone') ?? '')));
+    $address = trim(strip_tags((string) (site_setting('site_address') ?? '')));
+    $email = normalize_email((string) (site_setting('site_email') ?? ''));
+    if ($email !== '' && validate_email($email) !== null) {
+        $email = '';
+    }
+    $website = safe_website(site_setting('site_website'));
+    return [
+        'phone' => $phone,
+        'address' => $address,
+        'email' => $email,
+        'website' => $website ?? '',
+    ];
+}
+
+function site_social_links(): array
+{
+    $links = [];
+    foreach (site_social_networks() as $key => $network) {
+        $url = safe_social_link($key, site_setting('site_' . $key));
+        if ($url === null) {
+            continue;
+        }
+        $links[] = ['key' => $key, 'label' => $network['label'], 'url' => $url];
+    }
+    return $links;
 }
 
 function tel_href(string $phone): string

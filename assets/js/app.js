@@ -68,6 +68,127 @@
     });
   }
 
+  var sharedDish = (window.location.pathname.match(/\/dish\/(\d+)\/?$/) || [])[1];
+  if (sharedDish) {
+    var shared = document.getElementById("dish-" + sharedDish);
+    if (shared) shared.scrollIntoView();
+  }
+
+  function facebookCanRead(url) {
+    var host = "";
+    try { host = new URL(url).hostname.toLowerCase(); } catch (e) { return false; }
+    if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".local") || host.endsWith(".test")) return false;
+    return !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(host);
+  }
+
+  document.querySelectorAll("[data-share]").forEach(function (box) {
+    var pageUrl = box.getAttribute("data-url") || "";
+    var image = box.getAttribute("data-image") || "";
+    function copyText(value) {
+      var copyByField = function () {
+        var field = document.createElement("textarea");
+        field.value = value;
+        field.setAttribute("readonly", "");
+        field.style.position = "fixed";
+        field.style.left = "-9999px";
+        document.body.appendChild(field);
+        field.select();
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+        field.remove();
+        return ok ? Promise.resolve() : Promise.reject();
+      };
+      return navigator.clipboard && navigator.clipboard.writeText
+        ? navigator.clipboard.writeText(value).catch(copyByField)
+        : copyByField();
+    }
+    function showShareNote(i18nKey) {
+      var note = box.querySelector("[data-share-note]");
+      if (!note) {
+        note = document.createElement("p");
+        note.className = "dish-share-note";
+        note.setAttribute("data-share-note", "");
+        var hint = document.createElement("span");
+        hint.setAttribute("data-share-note-text", "");
+        var link = document.createElement("a");
+        link.href = pageUrl;
+        link.textContent = pageUrl;
+        note.appendChild(hint);
+        note.appendChild(document.createTextNode(" "));
+        note.appendChild(link);
+        box.appendChild(note);
+      }
+      var hint = note.querySelector("[data-share-note-text]");
+      if (hint) hint.setAttribute("data-i18n", i18nKey);
+      if (window.WebMenuI18n) WebMenuI18n.apply(note);
+    }
+    function shareText() {
+      var lang = window.WebMenuI18n && WebMenuI18n.lang ? WebMenuI18n.lang() : "es";
+      var en = box.getAttribute("data-en") || "";
+      var es = box.getAttribute("data-es") || "";
+      return lang === "en" ? (en || es) : (es || en);
+    }
+    box.querySelectorAll("[data-share-network]").forEach(function (control) {
+      control.addEventListener("click", function (event) {
+        var network = control.getAttribute("data-share-network") || "";
+        var message = shareText();
+        var href = "";
+        if (network === "copy") {
+          event.preventDefault();
+          var finish = function () {
+            var copied = window.WebMenuI18n ? WebMenuI18n.t("action.copied") : "Copied";
+            control.setAttribute("title", copied);
+            var svg = control.querySelector("svg");
+            var title = control.querySelector("title");
+            if (svg) svg.setAttribute("aria-label", copied);
+            if (title) title.textContent = copied;
+            window.setTimeout(function () {
+              if (window.WebMenuI18n) WebMenuI18n.apply(control);
+            }, 1600);
+          };
+          copyText(pageUrl).then(finish).catch(function () {});
+          return;
+        }
+        event.preventDefault();
+        if (network === "facebook") {
+          var post = message ? message + "\n" + pageUrl : pageUrl;
+          href = "https://www.facebook.com/share_channel/?type=reshare"
+            + "&link=" + encodeURIComponent(pageUrl)
+            + "&quote=" + encodeURIComponent(post)
+            + "&app_id=966242223397117"
+            + "&source_surface=external_reshare"
+            + "&display=popup";
+          if (!facebookCanRead(pageUrl)) {
+            copyText(post).then(function () { showShareNote("share.facebookLocal"); }).catch(function () { showShareNote("share.facebookLocal"); });
+          }
+        } else if (network === "instagram") {
+          var instagramPost = message ? message + "\n" + pageUrl : pageUrl;
+          href = "https://www.instagram.com/";
+          copyText(instagramPost).then(function () { showShareNote("share.instagramPaste"); }).catch(function () { showShareNote("share.instagramPaste"); });
+        } else if (network === "x") {
+          href = "https://x.com/intent/tweet?text=" + encodeURIComponent(message) + "&url=" + encodeURIComponent(pageUrl);
+        } else if (network === "whatsapp") {
+          href = "https://wa.me/?text=" + encodeURIComponent(message + " " + pageUrl);
+        } else if (network === "email") {
+          window.location.href = "mailto:?subject=" + encodeURIComponent(message) + "&body=" + encodeURIComponent(message + "\n\n" + pageUrl);
+          return;
+        } else if (network === "telegram") {
+          href = "https://t.me/share/url?url=" + encodeURIComponent(pageUrl) + "&text=" + encodeURIComponent(message);
+        } else if (network === "pinterest") {
+          href = "https://www.pinterest.com/pin/create/button/?url=" + encodeURIComponent(pageUrl) + "&description=" + encodeURIComponent(message);
+          if (image) href += "&media=" + encodeURIComponent(image);
+        }
+        if (!href) return;
+        if (network === "facebook") {
+          var opened = window.open(href, "webmenu-facebook", "width=640,height=680");
+          if (!opened) window.location.href = href;
+          return;
+        }
+        window.open(href, "_blank", "noopener,noreferrer");
+      });
+    });
+  });
+
   document.querySelectorAll("[data-copy]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var target = document.querySelector(btn.getAttribute("data-copy"));

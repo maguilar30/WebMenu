@@ -30,7 +30,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('action') === 'join') {
     redirect(url(menu_path((string) $restaurant['slug'])));
 }
 
-if ($canWrite && $_SERVER['REQUEST_METHOD'] === 'POST') {
+$commentErrors = [];
+$commentForm = [
+    'name' => '',
+    'email' => '',
+    'phone' => '',
+    'message' => '',
+];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('action') === 'comment') {
+    verify_csrf();
+    $commentForm['name'] = trim(strip_tags(post('name')));
+    $commentForm['email'] = normalize_email(post('email'));
+    $commentForm['phone'] = trim(strip_tags(post('phone')));
+    $commentForm['message'] = trim(strip_tags((string) ($_POST['message'] ?? '')));
+    if ($commentForm['name'] === '' || mb_strlen($commentForm['name']) > 120) {
+        $commentErrors['name'] = 'Enter your name (120 characters or fewer).';
+    }
+    if (validate_email($commentForm['email']) !== null) {
+        $commentErrors['email'] = 'Enter a valid email address.';
+    }
+    if (strlen($commentForm['phone']) > 40) {
+        $commentErrors['phone'] = 'Keep the phone number to 40 characters or fewer.';
+    }
+    if ($commentForm['message'] === '' || mb_strlen($commentForm['message']) > 2000) {
+        $commentErrors['message'] = 'Enter a comment (2000 characters or fewer).';
+    }
+    $ip = substr(trim((string) ($_SERVER['REMOTE_ADDR'] ?? '')), 0, 45);
+    if (!$commentErrors && $ip !== '') {
+        $recent = db()->prepare('SELECT COUNT(*) FROM comments WHERE restaurant_id = ? AND ip_address = ? AND created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)');
+        $recent->execute([(int) $restaurant['id'], $ip]);
+        if ((int) $recent->fetchColumn() >= 5) {
+            $commentErrors['message'] = 'Please wait before sending another comment.';
+        }
+    }
+    if (!$commentErrors) {
+        db()->prepare('INSERT INTO comments (restaurant_id, name, email, phone, message, ip_address) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([
+                (int) $restaurant['id'],
+                $commentForm['name'],
+                $commentForm['email'],
+                $commentForm['phone'] !== '' ? $commentForm['phone'] : null,
+                $commentForm['message'],
+                $ip !== '' ? $ip : null,
+            ]);
+        flash('success', 'Your comment was sent. The restaurant can reply by email.', 'flash.restaurantCommentSent');
+        redirect(url(menu_path((string) $restaurant['slug'])) . '#comments');
+    }
+}
+
+if ($canWrite && $_SERVER['REQUEST_METHOD'] === 'POST' && post('action') === '') {
     verify_csrf();
     $dishId = (int) post('dish_id');
     $rating = (int) post('rating');
@@ -68,12 +116,59 @@ if ($canWrite && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $bundle = $accepts ? dish_review_bundle((int) $restaurant['id']) : ['summary' => [], 'reviews' => []];
 
+$sharedDish = null;
+$sharedDishId = (int) ($_GET['dish'] ?? 0);
+if ($sharedDishId > 0) {
+    foreach ($sections as $section) {
+        foreach ($section['dishes'] as $candidate) {
+            if ((int) $candidate['id'] === $sharedDishId) {
+                $sharedDish = $candidate;
+                break 2;
+            }
+        }
+    }
+}
+$shareText = static function (?string $preferred, ?string $fallback): string {
+    $preferred = trim((string) $preferred);
+    return $preferred !== '' ? $preferred : trim((string) $fallback);
+};
+$sharePlain = static function (string $text): string {
+    $text = trim(preg_replace('/\s+/', ' ', $text) ?? '');
+    if (mb_strlen($text) > 200) {
+        $text = rtrim(mb_substr($text, 0, 199)) . '…';
+    }
+    return $text;
+};
+$ogTitle = (string) $restaurant['name'];
+$ogDescription = $sharePlain($shareText($restaurant['tagline_es'] ?? null, $restaurant['tagline'] ?? null));
+if ($ogDescription === '') {
+    $ogDescription = $sharePlain($shareText($restaurant['description_es'] ?? null, $restaurant['description'] ?? null));
+}
+$ogUrl = absolute_url(menu_path((string) $restaurant['slug']));
+$ogImage = !empty($restaurant['logo_path']) ? absolute_url('/uploads/' . ltrim((string) $restaurant['logo_path'], '/')) : '';
+if ($sharedDish) {
+    $dishName = $shareText($sharedDish['name_es'] ?? null, $sharedDish['name'] ?? null);
+    $ogTitle = $dishName . ' — ' . (string) $restaurant['name'];
+    $dishDescription = $sharePlain($shareText($sharedDish['description_es'] ?? null, $sharedDish['description'] ?? null));
+    $ogDescription = $dishDescription !== '' ? $dishDescription : $ogDescription;
+    $ogUrl = absolute_url(menu_path((string) $restaurant['slug']) . '/dish/' . (int) $sharedDish['id']);
+    if (!empty($sharedDish['image_path'])) {
+        $ogImage = absolute_url('/uploads/' . ltrim((string) $sharedDish['image_path'], '/'));
+    }
+}
+
 render_header((string) $restaurant['name'], [
     'variant' => 'menu',
     'restaurant' => $restaurant,
     'sections' => $sections,
     'categories' => true,
     'preview' => $context['preview'],
+    'og' => [
+        'title' => $ogTitle,
+        'description' => $ogDescription,
+        'url' => $ogUrl,
+        'image' => $ogImage,
+    ],
 ]);
 ?>
 <?php if (!$sections): ?>
@@ -122,6 +217,7 @@ render_header((string) $restaurant['name'], [
           <?php if (!$available): ?>
             <p class="badge badge-off" data-i18n="menu.unavailable">Unavailable</p>
           <?php endif; ?>
+          <?php render_dish_share($restaurant, $dish); ?>
           <?php if ($accepts && ($dishReviews || ($available && ($canWrite || !$user)))): ?>
             <details class="dish-review-panel"<?= $open ? ' open' : '' ?>>
               <summary class="btn btn-small btn-secondary" data-i18n="reviews.title">Reviews</summary>
@@ -187,6 +283,35 @@ render_header((string) $restaurant['name'], [
   </section>
 <?php endforeach; ?>
 
+<section class="menu-comments card" id="comments">
+  <h2 data-i18n="contact.form">Send a comment</h2>
+  <p data-i18n="menu.commentLead">Send a comment to this restaurant. Name and email are required.</p>
+  <form method="post" class="stack" action="<?= h(url(menu_path((string) $restaurant['slug'])) . '#comments') ?>">
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="comment">
+    <div>
+      <label for="comment-name" data-i18n="auth.name">Name</label>
+      <input id="comment-name" name="name" required maxlength="120" value="<?= h($commentForm['name']) ?>"<?= invalid_attr($commentErrors, 'name') ?>>
+      <?= field_error($commentErrors, 'name') ?>
+    </div>
+    <div>
+      <label for="comment-email" data-i18n="auth.email">Email</label>
+      <input id="comment-email" name="email" type="email" required maxlength="190" value="<?= h($commentForm['email']) ?>"<?= invalid_attr($commentErrors, 'email') ?>>
+      <?= field_error($commentErrors, 'email') ?>
+    </div>
+    <div>
+      <label for="comment-phone" data-i18n="contact.phone">Phone (optional)</label>
+      <input id="comment-phone" name="phone" maxlength="40" value="<?= h($commentForm['phone']) ?>"<?= invalid_attr($commentErrors, 'phone') ?>>
+      <?= field_error($commentErrors, 'phone') ?>
+    </div>
+    <div>
+      <label for="comment-message" data-i18n="reviews.comment">Comment</label>
+      <textarea id="comment-message" name="message" required maxlength="2000" rows="5"<?= invalid_attr($commentErrors, 'message') ?>><?= h($commentForm['message']) ?></textarea>
+      <?= field_error($commentErrors, 'message') ?>
+    </div>
+    <button class="btn btn-comment" type="submit"><?= sidebar_icon('comments') ?><span data-i18n="contact.send">Send a comment</span></button>
+  </form>
+</section>
 <?php
 $updated = strtotime((string) $restaurant['updated_at']);
 if ($updated !== false):

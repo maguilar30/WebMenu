@@ -50,12 +50,34 @@ function ensure_installed(): void
     ensure_restaurant_translations();
     ensure_restaurant_plans();
     ensure_site_settings();
+    ensure_comments();
     ensure_reviews();
     ensure_dish_reviews();
     ensure_menu_limits();
     ensure_plan_dates();
     ensure_restaurant_customers();
     ensure_config_audit();
+    ensure_social_links();
+}
+
+function ensure_social_links(): void
+{
+    $columns = db()->query('SHOW COLUMNS FROM restaurants')->fetchAll(PDO::FETCH_COLUMN);
+    $add = [
+        'social_facebook' => 'VARCHAR(255) NULL',
+        'social_instagram' => 'VARCHAR(255) NULL',
+        'social_tiktok' => 'VARCHAR(255) NULL',
+        'social_waze' => 'VARCHAR(255) NULL',
+        'social_whatsapp' => 'VARCHAR(255) NULL',
+        'social_ubereats' => 'VARCHAR(255) NULL',
+    ];
+    $after = 'website';
+    foreach ($add as $name => $type) {
+        if (!in_array($name, $columns, true)) {
+            db()->exec('ALTER TABLE restaurants ADD COLUMN ' . $name . ' ' . $type . ' AFTER ' . $after);
+        }
+        $after = $name;
+    }
 }
 
 function ensure_updated_by(string $table, string $constraint): void
@@ -253,6 +275,46 @@ function ensure_restaurant_customers(): void
             CONSTRAINT fk_restaurant_customers_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
+}
+
+function ensure_comments(): void
+{
+    db()->exec(
+        'CREATE TABLE IF NOT EXISTS comments (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            restaurant_id INT UNSIGNED NULL,
+            name VARCHAR(120) NOT NULL,
+            email VARCHAR(190) NOT NULL,
+            phone VARCHAR(40) NULL,
+            message TEXT NOT NULL,
+            ip_address VARCHAR(45) NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            reply_message TEXT NULL,
+            replied_at DATETIME NULL,
+            replied_by INT UNSIGNED NULL,
+            KEY idx_comments_created (created_at),
+            KEY idx_comments_replied (replied_at),
+            KEY idx_comments_restaurant (restaurant_id, created_at),
+            CONSTRAINT fk_comments_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
+            CONSTRAINT fk_comments_replied_by FOREIGN KEY (replied_by) REFERENCES users (id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+    $columns = db()->query('SHOW COLUMNS FROM comments')->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('restaurant_id', $columns, true)) {
+        db()->exec('ALTER TABLE comments ADD COLUMN restaurant_id INT UNSIGNED NULL AFTER id');
+        db()->exec('ALTER TABLE comments ADD KEY idx_comments_restaurant (restaurant_id, created_at)');
+    }
+    $fk = db()->prepare(
+        'SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = ?'
+    );
+    $fk->execute(['comments', 'fk_comments_restaurant']);
+    if (!$fk->fetchColumn()) {
+        db()->exec(
+            'ALTER TABLE comments ADD CONSTRAINT fk_comments_restaurant
+             FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE'
+        );
+    }
 }
 
 function ensure_site_settings(): void

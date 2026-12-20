@@ -19,6 +19,12 @@ $fields = static function (array $source) : array {
         'public_email' => (string) ($source['public_email'] ?? ''),
         'address' => (string) ($source['address'] ?? ''),
         'website' => (string) ($source['website'] ?? ''),
+        'facebook' => (string) ($source['social_facebook'] ?? ''),
+        'instagram' => (string) ($source['social_instagram'] ?? ''),
+        'tiktok' => (string) ($source['social_tiktok'] ?? ''),
+        'waze' => (string) ($source['social_waze'] ?? ''),
+        'whatsapp' => (string) ($source['social_whatsapp'] ?? ''),
+        'ubereats' => (string) ($source['social_ubereats'] ?? ''),
         'currency_symbol' => (string) ($source['currency_symbol'] ?? '$'),
         'primary_color' => (string) ($source['primary_color'] ?? '#9a3412'),
         'show_unavailable' => (int) ($source['show_unavailable'] ?? 1) === 1,
@@ -40,6 +46,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'public_email' => normalize_email(post('public_email')),
         'address' => trim(strip_tags(post('address'))),
         'website' => trim(post('website')),
+        'facebook' => trim(post('facebook')),
+        'instagram' => trim(post('instagram')),
+        'tiktok' => trim(post('tiktok')),
+        'waze' => trim(post('waze')),
+        'whatsapp' => trim(post('whatsapp')),
+        'ubereats' => trim(post('ubereats')),
         'currency_symbol' => trim(strip_tags(post('currency_symbol'))),
         'primary_color' => strtolower(trim(post('primary_color'))),
         'show_unavailable' => post_bool('show_unavailable'),
@@ -80,6 +92,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($form['website'] !== '' && safe_website($form['website']) === null) {
         $errors['website'] = 'Enter a full http:// or https:// address, or leave it blank.';
     }
+    foreach (array_keys(social_networks()) as $network) {
+        if ($form[$network] !== '' && safe_social_link($network, $form[$network]) === null) {
+            $errors[$network] = social_link_error($network);
+        }
+    }
     if ($form['currency_symbol'] === '' || strlen($form['currency_symbol']) > 8) {
         $errors['currency_symbol'] = 'Enter a symbol such as $ or €.';
     }
@@ -109,6 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = db()->prepare(
             'UPDATE restaurants
              SET name = ?, slug = ?, tagline = ?, tagline_es = ?, description = ?, description_es = ?, phone = ?, public_email = ?, address = ?, website = ?,
+                 social_facebook = ?, social_instagram = ?, social_tiktok = ?, social_waze = ?, social_whatsapp = ?, social_ubereats = ?,
                  currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, logo_path = ?, updated_by = ?
              WHERE id = ?'
         );
@@ -123,6 +141,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $form['public_email'] !== '' ? $form['public_email'] : null,
             $form['address'] !== '' ? $form['address'] : null,
             $form['website'] !== '' ? $form['website'] : null,
+            $form['facebook'] !== '' ? safe_social_link('facebook', $form['facebook']) : null,
+            $form['instagram'] !== '' ? safe_social_link('instagram', $form['instagram']) : null,
+            $form['tiktok'] !== '' ? safe_social_link('tiktok', $form['tiktok']) : null,
+            $form['waze'] !== '' ? safe_social_link('waze', $form['waze']) : null,
+            $form['whatsapp'] !== '' ? safe_social_link('whatsapp', $form['whatsapp']) : null,
+            $form['ubereats'] !== '' ? safe_social_link('ubereats', $form['ubereats']) : null,
             $form['currency_symbol'],
             $form['primary_color'],
             $form['show_unavailable'] ? 1 : 0,
@@ -214,6 +238,17 @@ render_header('Branding', ['active' => 'branding', 'i18n' => 'nav.branding']);
       <input id="website" name="website" type="url" maxlength="255" placeholder="https://" value="<?= h($form['website']) ?>"<?= invalid_attr($errors, 'website') ?>>
       <?= field_error($errors, 'website') ?>
     </div>
+    <div class="wide">
+      <h2 data-i18n="brand.social">Social networks</h2>
+      <p class="help" data-i18n="brand.socialHelp">These icons appear on the menu. Leave one blank to hide it.</p>
+    </div>
+    <?php foreach (social_networks() as $network => $meta): ?>
+      <div>
+        <label for="<?= h($network) ?>" data-i18n="brand.<?= h($network) ?>"><?= h($meta['label']) ?></label>
+        <input id="<?= h($network) ?>" name="<?= h($network) ?>" type="url" maxlength="255" placeholder="https://" value="<?= h($form[$network]) ?>"<?= invalid_attr($errors, $network) ?>>
+        <?= field_error($errors, $network) ?>
+      </div>
+    <?php endforeach; ?>
     <div>
       <label for="currency_symbol" data-i18n="brand.currency">Currency symbol</label>
       <input id="currency_symbol" name="currency_symbol" maxlength="8" value="<?= h($form['currency_symbol']) ?>"<?= invalid_attr($errors, 'currency_symbol') ?>>

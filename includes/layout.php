@@ -123,6 +123,16 @@ function render_header(string $title, array $options = []): void
     echo '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>';
     echo '<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,650&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">';
     echo '<link rel="stylesheet" href="' . h(asset('assets/css/app.css')) . '">';
+    $og = $options['og'] ?? null;
+    if (is_array($og) && !empty($og['url'])) {
+        echo '<meta property="og:type" content="website">';
+        echo '<meta property="og:title" content="' . h((string) ($og['title'] ?? $title)) . '">';
+        echo '<meta property="og:description" content="' . h((string) ($og['description'] ?? '')) . '">';
+        echo '<meta property="og:url" content="' . h((string) $og['url']) . '">';
+        if (!empty($og['image'])) {
+            echo '<meta property="og:image" content="' . h((string) $og['image']) . '">';
+        }
+    }
     $useSidebar = $variant !== 'menu' && $user && in_array($user['role'], ['system_admin', 'restaurant_admin'], true);
     if ($useSidebar || !empty($options['noindex'])) {
         echo '<meta name="robots" content="noindex">';
@@ -169,6 +179,7 @@ function render_public_bar(?array $user, string $active, string $restaurantSlug 
     echo '<a class="brand" href="' . h(url('/index.php')) . '">' . site_logo_html() . site_brand_label() . '</a>';
     echo '<nav class="public-nav" data-i18n-aria="nav.accountMenu" aria-label="Account">';
     echo nav_action('restaurants', url('/index.php'), 'Restaurants', 'nav.restaurants', $active === 'restaurants' ? 'is-active' : '');
+    echo nav_action('comments', url('/contact.php'), 'Contact', 'nav.contact', $active === 'contact' ? 'is-active' : '');
     if ($user) {
         echo user_account_link($user, $active);
         echo '<form method="post" action="' . h(url('/logout.php')) . '">' . csrf_field();
@@ -198,7 +209,7 @@ function nav_action(string $icon, string $href, string $label, string $i18n, str
         . '<span data-i18n="' . h($i18n) . '">' . h($label) . '</span></a>';
 }
 
-function sidebar_icon(string $key): string
+function sidebar_icon(string $key, string $alt = '', string $i18nKey = ''): string
 {
     $paths = [
         'overview' => '<rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/>',
@@ -222,10 +233,73 @@ function sidebar_icon(string $key): string
         'register-here' => '<path d="M4 10.5h16"/><path d="M6 10.5V7.2L8 4h8l2 3.2v3.3"/><path d="M6 10.5V20h5"/><path d="M16.5 14v6"/><path d="M13.5 17h6"/>',
         'menu-toggle' => '<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>',
         'language' => '<circle cx="12" cy="12" r="8"/><path d="M4 12h16"/><path d="M12 4c2.3 2.3 3.5 5 3.5 8s-1.2 5.7-3.5 8c-2.3-2.3-3.5-5-3.5-8s1.2-5.7 3.5-8z"/>',
+        'facebook' => '<path fill="currentColor" stroke="none" d="M14.2 8.2V6.4c0-.6.4-1 1-1h1.6V3h-2.4C11.8 3 10.4 4.5 10.4 7v1.2H8.2V11h2.2v9h3.1v-9h2.3l.5-2.8h-2.8z"/>',
+        'instagram' => '<rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="12" cy="12" r="3.4"/><circle cx="17.2" cy="6.8" r=".9" fill="currentColor" stroke="none"/>',
+        'tiktok' => '<path d="M14 5.2v8.4a3.4 3.4 0 1 1-2.4-3.2"/><path d="M14 5.2c1.1 1.8 2.7 2.8 4.6 3"/>',
+        'waze' => '<path d="M12 3.6a7.4 7.4 0 0 0-6.5 11l-1.1 4 4.2-1.4A7.4 7.4 0 1 0 12 3.6z"/><path d="M9 11.4c.5.8 1.6 1.3 3 1.3s2.5-.5 3-1.3"/>',
+        'whatsapp' => '<path d="M12 4a7.6 7.6 0 0 0-6.5 11.4L4.4 20l4.7-1.2A7.6 7.6 0 1 0 12 4z"/><path d="M9.3 10.2c.2 1.5 1.4 2.9 2.9 3.5l1-.8c.2-.2.5-.1.7 0l1 .7c.2.2.3.5.1.7-.4.6-1 .9-1.7.8-1.9-.4-3.7-2-4.3-3.8-.2-.7.1-1.4.6-1.8l.7-.9c.2-.2.5-.2.6 0l.5.7c.2.2.2.5 0 .7z"/>',
+        'email' => '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
+        'telegram' => '<path d="M21 4.5 3.2 11.2l5.8 2.1 2.1 6.2 2.6-4.4 4.6 3.4z"/><path d="M9 13.3 17.2 7.4"/>',
+        'pinterest' => '<circle cx="12" cy="12" r="8"/><path d="M10.2 16.8V8.4h2.5a2.5 2.5 0 0 1 0 5H10.2"/>',
+        'x' => '<path fill="currentColor" stroke="none" d="M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"/>',
+        'copy' => '<rect x="4.5" y="4.5" width="11" height="11" rx="1.6"/><rect x="8.5" y="8.5" width="11" height="11" rx="1.6"/>',
+        'ubereats' => '<path fill="currentColor" stroke="none" d="M0 2.8645v4.9972c0 1.8834 1.3315 3.1297 3.0835 3.1297a2.9652 2.9652 0 0 0 2.1502-.876v.7425H6.445V2.8645H5.223v4.9339c0 1.2642-.8696 2.1198-1.9954 2.122-1.1386-.0023-1.997-.834-1.997-2.122V2.8645zm7.3625 0v7.9934h1.163v-.7318a2.9915 2.9915 0 0 0 2.1177.876c1.714.048 3.1295-1.3283 3.1295-3.0429s-1.4155-3.091-3.1295-3.0429a2.9674 2.9674 0 0 0-2.107.876V2.8645zm9.8857 2.0561c-1.6752-.0074-3.0369 1.3492-3.0356 3.0245 0 1.7366 1.3732 3.0373 3.1537 3.0373a3.123 3.123 0 0 0 2.5578-1.2438l-.8495-.6177a2.0498 2.0498 0 0 1-1.7083.8585c-.9763.0126-1.8147-.6915-1.971-1.6553h4.818v-.379c0-1.734-1.254-3.0238-2.9638-3.0245zm6.1632.0667a1.5943 1.5943 0 0 0-1.376.7657v-.7186h-1.163v5.8235h1.1741V7.5465c0-.9023.5581-1.4847 1.3268-1.4847h.4949V4.9886c-.1576.0013-.3186-.0009-.4568-.0013zm-6.2034.944a1.844 1.844 0 0 1 1.8337 1.486H15.424a1.844 1.844 0 0 1 1.784-1.486zm-6.6589.0056c1.1223-.0084 2.0365.8992 2.0364 2.0215-.0026 1.1203-.914 2.0258-2.0343 2.021a2.0151 2.0151 0 0 1-1.4159-.5987A2.0152 2.0152 0 0 1 8.55 7.9592a2.0152 2.0152 0 0 1 .5838-1.422 2.0152 2.0152 0 0 1 1.4153-.6003zM0 12.9864v7.9716h5.7222v-1.3666H1.5458v-1.971h4.0647v-1.314H1.5458v-1.9556h4.1764v-1.3644zm14.5608.4097v1.6861h-1.1519v1.338h1.1545v3.143c0 .7927.5712 1.4209 1.6005 1.4209h1.6425L17.8 19.646h-1.1412c-.3482 0-.5714-.1509-.5714-.464v-2.7683H17.8v-1.3316h-1.7062v-1.686zm-5.2974 1.5275c-1.7348-.0103-3.141 1.4035-3.1214 3.1382.0196 1.7346 1.4575 3.1163 3.1915 3.0668a2.9915 2.9915 0 0 0 1.912-.6655v.532h1.5175v-5.9129h-1.509v.5257a3.0047 3.0047 0 0 0-1.9205-.6835c-.0244-.0007-.0492-.0006-.0701-.0008zm11.771.0077c-1.5855 0-2.7002.6437-2.7002 1.8854 0 .8607.6132 1.4213 1.936 1.695l1.4478.3286c.5694.1095.7224.2585.7224.4906 0 .3701-.438.6022-1.1279.6022-.876 0-1.3774-.1907-1.5723-.8477h-1.533c.219 1.2307 1.1563 2.05 3.0484 2.05h.0022c1.752 0 2.7422-.819 2.7422-1.9534 0-.8059-.5847-1.4084-1.8089-1.6668l-1.2943-.2605c-.7511-.1358-.988-.2738-.988-.5454 0-.357.3616-.5757 1.0295-.5757.7227 0 1.2527.1925 1.406.8473h1.5175c-.0854-1.2286-.9899-2.0497-2.8273-2.0497zM9.467 16.1815c1.0092.0096 1.8188.8369 1.8067 1.8461.0014 1.0046-.8198 1.816-1.8243 1.8025-1.0075-.0048-1.8203-.8256-1.8155-1.833.0048-1.0076.8255-1.8204 1.833-1.8156z"/>',
         'changes' => '<path d="M7 3.5h7.2L18.5 8v12.5H7z"/><path d="M14 3.5V8h4.5"/><path d="M10 12h5.5"/><path d="M10 16h5.5"/>',
+        'comments' => '<path d="M5 6.5h14v9H9.2L5 18.5V6.5z"/><path d="M8.5 10.5h7"/><path d="M8.5 13h4.5"/>',
     ];
     $body = $paths[$key] ?? $paths['overview'];
-    return '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' . $body . '</svg>';
+    if ($alt === '') {
+        return '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' . $body . '</svg>';
+    }
+    if ($i18nKey === '') {
+        $i18nKey = 'brand.' . $key;
+    }
+    $class = 'nav-icon' . ($key === 'ubereats' ? ' nav-icon-brand' : '');
+    return '<svg class="' . $class . '" viewBox="0 0 24 24" role="img" focusable="false"'
+        . i18n_aria($i18nKey) . ' aria-label="' . h($alt) . '">'
+        . '<title data-i18n="' . h($i18nKey) . '">' . h($alt) . '</title>'
+        . $body . '</svg>';
+}
+
+function social_icon(string $key, string $label, string $i18nKey = ''): string
+{
+    return sidebar_icon($key, $label, $i18nKey);
+}
+
+function render_dish_share(array $restaurant, array $dish): void
+{
+    $id = (int) ($dish['id'] ?? 0);
+    if ($id <= 0) {
+        return;
+    }
+    $url = absolute_url(menu_path((string) $restaurant['slug']) . '/dish/' . $id);
+    $english = trim((string) ($dish['name'] ?? ''));
+    $spanish = trim((string) ($dish['name_es'] ?? ''));
+    if ($spanish === '') {
+        $spanish = $english;
+    }
+    $place = trim((string) ($restaurant['name'] ?? ''));
+    $image = '';
+    if (!empty($dish['image_path'])) {
+        $image = absolute_url(upload_url((string) $dish['image_path']));
+    }
+    $networks = [
+        'facebook' => 'Facebook',
+        'instagram' => 'Instagram',
+        'x' => 'X',
+        'whatsapp' => 'WhatsApp',
+        'email' => 'Email',
+        'telegram' => 'Telegram',
+        'pinterest' => 'Pinterest',
+    ];
+    echo '<div class="dish-share" data-share data-url="' . h($url) . '" data-en="' . h($english . ' — ' . $place) . '" data-es="' . h($spanish . ' — ' . $place) . '" data-image="' . h($image) . '">';
+    echo '<p class="sr-only" data-i18n="share.dish">Share</p>';
+    echo '<div class="dish-share-actions">';
+    foreach ($networks as $key => $label) {
+        echo '<a href="#" data-share-network="' . h($key) . '" title="' . h($label) . '"' . i18n_title('share.' . $key) . '>' . social_icon($key, $label, 'share.' . $key) . '</a>';
+    }
+    echo '<button type="button" data-share-network="copy" title="Copy link"' . i18n_title('share.copy') . '>' . social_icon('copy', 'Copy link', 'share.copy') . '</button>';
+    echo '</div></div>';
 }
 
 function sidebar_sort_key(string $label): string
@@ -248,6 +322,7 @@ function render_sidebar(array $user, string $active): void
             ['key' => 'ads', 'href' => url('/system/ads.php'), 'label' => 'Advertising', 'sort' => 'Publicidad', 'i18n' => 'nav.advertising'],
             ['key' => 'users', 'href' => url('/system/users.php'), 'label' => 'Users', 'sort' => 'Usuarios', 'i18n' => 'nav.users'],
             ['key' => 'changes', 'href' => url('/system/changes.php'), 'label' => 'Change log', 'sort' => 'Registro de cambios', 'i18n' => 'nav.changes'],
+            ['key' => 'comments', 'href' => url('/system/comments.php'), 'label' => 'Comments', 'sort' => 'Comentarios', 'i18n' => 'nav.comments'],
             ['key' => 'directory', 'href' => url('/index.php'), 'label' => 'Public directory', 'sort' => 'Directorio público', 'i18n' => 'nav.directory'],
         ]
         : array_values(array_filter([
@@ -259,6 +334,7 @@ function render_sidebar(array $user, string $active): void
             restaurant_accepts_reviews(['plan' => $user['restaurant_plan'] ?? null])
                 ? ['key' => 'dish-reviews', 'href' => url('/admin/dish-reviews.php'), 'label' => 'Dish reviews', 'sort' => 'Reseñas de platos', 'i18n' => 'nav.dishReviews']
                 : null,
+            ['key' => 'comments', 'href' => url('/admin/comments.php'), 'label' => 'Comments', 'sort' => 'Comentarios', 'i18n' => 'nav.comments'],
             ['key' => 'categories', 'href' => url('/admin/categories.php'), 'label' => 'Categories', 'sort' => 'Categorías', 'i18n' => 'nav.categories'],
             ['key' => 'dishes', 'href' => url('/admin/dishes.php'), 'label' => 'Dishes', 'sort' => 'Platos', 'i18n' => 'nav.dishes'],
             ['key' => 'branding', 'href' => url('/admin/branding.php'), 'label' => 'Branding', 'sort' => 'Marca', 'i18n' => 'nav.branding'],
@@ -345,17 +421,33 @@ function render_menu_open(string $title, array $options): void
         echo '<button class="btn btn-primary" type="submit">' . sidebar_icon('register-here') . '<span data-i18n="nav.registerHere">Register with this restaurant</span></button>';
         echo '</form>';
     }
-    if (restaurant_accepts_reviews($restaurant)) {
-        $summary = review_summary((int) $restaurant['id']);
-        $count = (int) $summary['total'];
-        $label = $count === 1 ? '1 review' : $count . ' reviews';
-        $reviewsUrl = url(reviews_path((string) $restaurant['slug']));
-        $viewer = current_user();
+    $showMenuActions = !empty($options['categories']);
+    $acceptsReviews = restaurant_accepts_reviews($restaurant);
+    if ($showMenuActions || $acceptsReviews) {
         echo '<p class="menu-review-line">';
-        if (!empty($options['categories']) && ($viewer === null || user_can_write_review($viewer))) {
-            echo '<a class="btn btn-small btn-primary" href="' . h($reviewsUrl) . '" data-i18n="reviews.write">Write a review</a>';
+        if ($acceptsReviews) {
+            $summary = review_summary((int) $restaurant['id']);
+            $count = (int) $summary['total'];
+            $label = $count === 1 ? '1 review' : $count . ' reviews';
+            $reviewsUrl = url(reviews_path((string) $restaurant['slug']));
+            echo '<a class="menu-review-link" href="' . h($reviewsUrl) . '">';
+            if ($summary['average'] !== null) {
+                $filled = (int) round((float) $summary['average']);
+                echo '<span class="stars" aria-hidden="true">' . h(str_repeat('★', $filled) . str_repeat('☆', 5 - $filled)) . '</span>';
+                echo '<span' . i18n('reviews.average', ['vars' => ['n' => (string) $summary['average']]]) . '>' . h((string) $summary['average']) . ' out of 5</span>';
+            }
+            echo '<span' . i18n('reviews.link', ['count' => $count]) . '>' . h($label) . '</span></a>';
         }
-        echo '<a class="menu-review-link" href="' . h($reviewsUrl) . '"' . i18n('reviews.link', ['count' => $count]) . '>' . h($label) . '</a></p>';
+        if ($acceptsReviews && $showMenuActions) {
+            $viewer = current_user();
+            if ($viewer === null || user_can_write_review($viewer)) {
+                echo '<a class="btn btn-small btn-primary" href="' . h($reviewsUrl) . '">' . sidebar_icon('reviews') . '<span data-i18n="reviews.write">Write a review</span></a>';
+            }
+        }
+        if ($showMenuActions) {
+            echo '<a class="btn btn-small btn-comment" href="#comments">' . sidebar_icon('comments') . '<span data-i18n="contact.send">Send a comment</span></a>';
+        }
+        echo '</p>';
     }
     if (!empty($restaurant['tagline']) || !empty($restaurant['tagline_es'])) {
         echo '<p class="menu-tagline"' . bilingual_attrs(isset($restaurant['tagline']) ? (string) $restaurant['tagline'] : null, isset($restaurant['tagline_es']) ? (string) $restaurant['tagline_es'] : null, true) . '>' . h(bilingual_text(isset($restaurant['tagline']) ? (string) $restaurant['tagline'] : null, isset($restaurant['tagline_es']) ? (string) $restaurant['tagline_es'] : null)) . '</p>';
@@ -377,7 +469,16 @@ function render_menu_open(string $title, array $options): void
     if (!empty($restaurant['public_email'])) {
         echo '<li><a href="mailto:' . h((string) $restaurant['public_email']) . '">' . h((string) $restaurant['public_email']) . '</a></li>';
     }
-    echo '</ul></div></header>';
+    echo '</ul>';
+    $socials = restaurant_social_links($restaurant);
+    if ($socials) {
+        echo '<ul class="menu-social">';
+        foreach ($socials as $social) {
+            echo '<li><a href="' . h($social['url']) . '" target="_blank" rel="noopener noreferrer" title="' . h($social['label']) . '"' . i18n_title('brand.' . $social['key']) . '>' . social_icon($social['key'], $social['label']) . '</a></li>';
+        }
+        echo '</ul>';
+    }
+    echo '</div></header>';
 
     if ($sections && !empty($options['categories'])) {
         echo '<nav class="menu-cats" data-i18n-aria="menu.cats" aria-label="Categories">';
