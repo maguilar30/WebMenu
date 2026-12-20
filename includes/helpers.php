@@ -515,6 +515,7 @@ function i18n_message_key(string $message): ?string
         'This restaurant already has the maximum number of categories.' => 'limits.categoryFull',
         'This restaurant already has the maximum number of dishes.' => 'limits.dishFull',
         'Enter a whole number from 0 to 100000, or choose no limit.' => 'limits.badNumber',
+        'Enter a whole number from 0 to 100000, or leave it blank.' => 'limits.suggestionNumber',
         'Menu limits saved.' => 'flash.limitsSaved',
         'PHP could not save the login session. Make the storage/sessions folder writable (permission 700) and try again.' => 'setup.session',
         'Database settings are missing from config/app.php.' => 'setup.dbSettings',
@@ -644,6 +645,19 @@ function parse_menu_cap(string $raw, bool $unlimited): array
         return ['value' => null, 'error' => 'Enter a whole number from 0 to 100000, or choose no limit.'];
     }
     return ['value' => (int) $raw, 'error' => null];
+}
+
+function suggestion_usage_html(int $used, ?int $cap): string
+{
+    if ($cap === 0) {
+        return '';
+    }
+    $usedText = (string) $used;
+    if ($cap === null) {
+        return '<p class="help" data-suggest-usage' . i18n('suggest.usageOpen', ['vars' => ['used' => $usedText]]) . '>' . h($usedText) . ' suggestions used today, with no limit</p>';
+    }
+    $max = (string) $cap;
+    return '<p class="help" data-suggest-usage' . i18n('suggest.usage', ['vars' => ['used' => $usedText, 'max' => $max]]) . '>' . h($usedText) . ' of ' . h($max) . ' suggestions used today</p>';
 }
 
 function menu_capacity_html(array $capacity): string

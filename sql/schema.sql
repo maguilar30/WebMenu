@@ -7,6 +7,7 @@ USE webmenu;
 SET NAMES utf8mb4;
 
 DROP TABLE IF EXISTS advertisements;
+DROP TABLE IF EXISTS suggestion_usage;
 DROP TABLE IF EXISTS plan_limits;
 DROP TABLE IF EXISTS dish_reviews;
 DROP TABLE IF EXISTS reviews;
@@ -48,6 +49,7 @@ CREATE TABLE restaurants (
   category_limit INT UNSIGNED NULL,
   dish_limit_mode ENUM('plan', 'custom', 'unlimited') NOT NULL DEFAULT 'plan',
   dish_limit INT UNSIGNED NULL,
+  suggestion_limit INT UNSIGNED NULL,
   plan_starts_on DATE NOT NULL,
   plan_ends_on DATE NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -119,14 +121,23 @@ CREATE TABLE password_resets (
 CREATE TABLE plan_limits (
   plan ENUM('free', 'basic', 'advanced', 'premium') PRIMARY KEY,
   max_categories INT UNSIGNED NULL,
-  max_dishes INT UNSIGNED NULL
+  max_dishes INT UNSIGNED NULL,
+  max_suggestions INT UNSIGNED NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO plan_limits (plan, max_categories, max_dishes) VALUES
-  ('free', 1, 5),
-  ('basic', 3, 15),
-  ('advanced', 5, NULL),
-  ('premium', NULL, NULL);
+INSERT INTO plan_limits (plan, max_categories, max_dishes, max_suggestions) VALUES
+  ('free', 1, 5, 30),
+  ('basic', 3, 15, 30),
+  ('advanced', 5, NULL, 30),
+  ('premium', NULL, NULL, 30);
+
+CREATE TABLE suggestion_usage (
+  restaurant_id INT UNSIGNED NOT NULL,
+  used_on DATE NOT NULL,
+  request_count INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (restaurant_id, used_on),
+  CONSTRAINT fk_suggestion_usage_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE settings (
   setting_key VARCHAR(40) PRIMARY KEY,

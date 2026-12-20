@@ -325,6 +325,89 @@
     });
   });
 
+  function bumpSuggestionUsage() {
+    var line = document.querySelector("[data-suggest-usage]");
+    if (!line) return;
+    var vars = {};
+    try {
+      vars = JSON.parse(line.getAttribute("data-i18n-vars") || "{}");
+    } catch (error) {
+      vars = {};
+    }
+    vars.used = String(Number(vars.used || 0) + 1);
+    line.setAttribute("data-i18n-vars", JSON.stringify(vars));
+    if (window.WebMenuI18n) window.WebMenuI18n.apply(line);
+  }
+
+  document.querySelectorAll("[data-suggest]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var form = button.closest("form");
+      if (!form || button.disabled) return;
+      var row = button.closest(".suggest-name");
+      var note = row ? row.nextElementSibling : null;
+      if (note && !note.hasAttribute("data-suggest-note")) note = null;
+      var showNote = function (key) {
+        if (!note) return;
+        note.hidden = false;
+        note.setAttribute("data-i18n", key);
+        if (window.WebMenuI18n) window.WebMenuI18n.apply(note);
+      };
+      var fieldName = button.getAttribute("data-suggest") === "name_es" ? "name_es" : "name";
+      var otherName = fieldName === "name" ? "name_es" : "name";
+      var sourceInput = form.querySelector("[name='" + fieldName + "']");
+      var otherInput = form.querySelector("[name='" + otherName + "']");
+      var source = sourceInput ? sourceInput.value.trim() : "";
+      if (source === "" && otherInput) source = otherInput.value.trim();
+      if (source === "") {
+        showNote("suggest.empty");
+        return;
+      }
+      var names = ["name", "name_es", "description", "description_es"];
+      var occupied = names.some(function (name) {
+        if (name === fieldName) return false;
+        var input = form.querySelector("[name='" + name + "']");
+        return input && input.value.trim() !== "";
+      });
+      if (occupied) {
+        var confirmText = window.WebMenuI18n ? window.WebMenuI18n.t("suggest.confirm") : "";
+        if (confirmText && !window.confirm(confirmText)) return;
+      }
+      var csrf = form.querySelector("[name='csrf']");
+      var body = new URLSearchParams();
+      body.set("csrf", csrf ? csrf.value : "");
+      body.set("kind", form.getAttribute("data-suggest-kind") || "");
+      body.set("name", source);
+      var category = form.querySelector("[name='category_id']");
+      if (category) body.set("category_id", category.value);
+      button.disabled = true;
+      showNote("suggest.working");
+      fetch(form.getAttribute("data-suggest-url") || "", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString(),
+        credentials: "same-origin"
+      }).then(function (response) {
+        return response.json();
+      }).then(function (data) {
+        var skipped = data && (data.key === "suggest.limited" || data.key === "suggest.empty" || data.key === "suggest.noKey");
+        if (!skipped) bumpSuggestionUsage();
+        if (!data || !data.ok || !data.fields) {
+          showNote(data && data.key ? data.key : "suggest.failed");
+          return;
+        }
+        names.forEach(function (name) {
+          var input = form.querySelector("[name='" + name + "']");
+          if (input && typeof data.fields[name] === "string") input.value = data.fields[name];
+        });
+        if (note) note.hidden = true;
+      }).catch(function () {
+        showNote("suggest.failed");
+      }).then(function () {
+        button.disabled = false;
+      });
+    });
+  });
+
   document.querySelectorAll("[data-preview]").forEach(function (input) {
     input.addEventListener("change", function () {
       var img = document.querySelector(input.getAttribute("data-preview"));

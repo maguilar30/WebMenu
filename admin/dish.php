@@ -5,6 +5,8 @@ require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
 [$user, $restaurant] = require_restaurant_admin();
 $restaurantId = (int) $restaurant['id'];
+$suggestionCap = suggestion_daily_cap($restaurant);
+$showSuggest = $suggestionCap !== 0;
 $categoryStmt = db()->prepare('SELECT id, name, name_es FROM categories WHERE restaurant_id = ? ORDER BY sort_order, id');
 $categoryStmt->execute([$restaurantId]);
 $categories = $categoryStmt->fetchAll();
@@ -163,13 +165,14 @@ render_header($dish ? 'Edit dish' : 'Add dish', ['active' => 'dishes', 'i18n' =>
   <h1 data-i18n="<?= $dish ? 'dish.edit' : 'dish.add' ?>"><?= $dish ? 'Edit dish' : 'Add dish' ?></h1>
   <p data-i18n="dish.lead">Guests see the name and description for the language they choose. The price is the same in both.</p>
   <?= menu_capacity_html($dishCapacity) ?>
+  <?php if ($showSuggest): ?><?= suggestion_usage_html(suggestion_usage_count($restaurantId), $suggestionCap) ?><?php endif; ?>
 </div>
 
 <?php if (!empty($errors['form'])): ?>
   <div class="alert alert-error" role="alert"<?= i18n_for_message((string) $errors['form']) ?>><?= h($errors['form']) ?></div>
 <?php endif; ?>
 
-<form method="post" enctype="multipart/form-data" class="card stack">
+<form method="post" enctype="multipart/form-data" class="card stack"<?php if ($showSuggest): ?> data-suggest-kind="dish" data-suggest-url="<?= h(url('/admin/suggest.php')) ?>" data-suggest-restaurant="<?= h((string) $restaurant['name']) ?>"<?php endif; ?>>
   <?= csrf_field() ?>
   <?php if ($dish): ?>
     <input type="hidden" name="id" value="<?= (int) $dish['id'] ?>">
@@ -183,7 +186,10 @@ render_header($dish ? 'Edit dish' : 'Add dish', ['active' => 'dishes', 'i18n' =>
     <div class="lang-panel" role="tabpanel" id="dish-panel-en" aria-labelledby="dish-tab-en"<?= $openEs ? ' hidden' : '' ?>>
       <div>
         <label for="name" data-i18n="categories.name">Name</label>
-        <input id="name" name="name" required maxlength="160" value="<?= h((string) $form['name']) ?>"<?= invalid_attr($errors, 'name') ?>>
+        <?php if ($showSuggest): ?><div class="suggest-name"><?php endif; ?>
+          <input id="name" name="name" required maxlength="160" value="<?= h((string) $form['name']) ?>"<?= invalid_attr($errors, 'name') ?>>
+          <?php if ($showSuggest): ?><button class="btn btn-small btn-secondary" type="button" data-suggest="name"><span data-i18n="suggest.button">Suggest</span></button></div>
+        <p class="help suggest-note" data-suggest-note hidden></p><?php endif; ?>
         <?= field_error($errors, 'name') ?>
       </div>
       <div>
@@ -195,7 +201,10 @@ render_header($dish ? 'Edit dish' : 'Add dish', ['active' => 'dishes', 'i18n' =>
     <div class="lang-panel" role="tabpanel" id="dish-panel-es" aria-labelledby="dish-tab-es"<?= $openEs ? '' : ' hidden' ?>>
       <div>
         <label for="name_es" data-i18n="categories.name">Name</label>
-        <input id="name_es" name="name_es" maxlength="160" value="<?= h((string) $form['name_es']) ?>"<?= invalid_attr($errors, 'name_es') ?>>
+        <?php if ($showSuggest): ?><div class="suggest-name"><?php endif; ?>
+          <input id="name_es" name="name_es" maxlength="160" value="<?= h((string) $form['name_es']) ?>"<?= invalid_attr($errors, 'name_es') ?>>
+          <?php if ($showSuggest): ?><button class="btn btn-small btn-secondary" type="button" data-suggest="name_es"><span data-i18n="suggest.button">Suggest</span></button></div>
+        <p class="help suggest-note" data-suggest-note hidden></p><?php endif; ?>
         <?= field_error($errors, 'name_es') ?>
       </div>
       <div>

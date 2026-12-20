@@ -4,21 +4,22 @@ declare(strict_types=1);
 function default_plan_menu_limits(): array
 {
     return [
-        'free' => ['categories' => 1, 'dishes' => 5],
-        'basic' => ['categories' => 3, 'dishes' => 15],
-        'advanced' => ['categories' => 5, 'dishes' => null],
-        'premium' => ['categories' => null, 'dishes' => null],
+        'free' => ['categories' => 1, 'dishes' => 5, 'suggestions' => 30],
+        'basic' => ['categories' => 3, 'dishes' => 15, 'suggestions' => 30],
+        'advanced' => ['categories' => 5, 'dishes' => null, 'suggestions' => 30],
+        'premium' => ['categories' => null, 'dishes' => null, 'suggestions' => 30],
     ];
 }
 
 function plan_menu_limits(): array
 {
     $limits = default_plan_menu_limits();
-    foreach (db()->query('SELECT plan, max_categories, max_dishes FROM plan_limits')->fetchAll() as $row) {
+    foreach (db()->query('SELECT plan, max_categories, max_dishes, max_suggestions FROM plan_limits')->fetchAll() as $row) {
         $plan = restaurant_plan((string) $row['plan']);
         $limits[$plan] = [
             'categories' => $row['max_categories'] === null ? null : (int) $row['max_categories'],
             'dishes' => $row['max_dishes'] === null ? null : (int) $row['max_dishes'],
+            'suggestions' => $row['max_suggestions'] === null ? null : (int) $row['max_suggestions'],
         ];
     }
     return $limits;
@@ -27,13 +28,31 @@ function plan_menu_limits(): array
 function save_plan_menu_limits(array $limits): void
 {
     $stmt = db()->prepare(
-        'INSERT INTO plan_limits (plan, max_categories, max_dishes) VALUES (?, ?, ?)
-         ON DUPLICATE KEY UPDATE max_categories = VALUES(max_categories), max_dishes = VALUES(max_dishes)'
+        'INSERT INTO plan_limits (plan, max_categories, max_dishes, max_suggestions) VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE max_categories = VALUES(max_categories), max_dishes = VALUES(max_dishes), max_suggestions = VALUES(max_suggestions)'
     );
     foreach (restaurant_plans() as $plan) {
-        $row = $limits[$plan] ?? ['categories' => null, 'dishes' => null];
-        $stmt->execute([$plan, $row['categories'], $row['dishes']]);
+        $row = $limits[$plan] ?? ['categories' => null, 'dishes' => null, 'suggestions' => 30];
+        $stmt->execute([$plan, $row['categories'], $row['dishes'], $row['suggestions'] ?? 30]);
     }
+}
+
+function suggestion_usage_count(int $restaurantId): int
+{
+    $stmt = db()->prepare('SELECT request_count FROM suggestion_usage WHERE restaurant_id = ? AND used_on = CURDATE()');
+    $stmt->execute([$restaurantId]);
+    $count = $stmt->fetchColumn();
+    return $count === false ? 0 : (int) $count;
+}
+
+function suggestion_daily_cap(array $restaurant): ?int
+{
+    if (isset($restaurant['suggestion_limit']) && $restaurant['suggestion_limit'] !== '') {
+        return (int) $restaurant['suggestion_limit'];
+    }
+    $plan = restaurant_plan(isset($restaurant['plan']) ? (string) $restaurant['plan'] : null);
+    $cap = plan_menu_limits()[$plan]['suggestions'] ?? 30;
+    return $cap === null ? null : (int) $cap;
 }
 
 function restaurant_menu_cap(array $restaurant, string $kind): ?int

@@ -5,6 +5,8 @@ require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
 [$user, $restaurant] = require_restaurant_admin();
 $restaurantId = (int) $restaurant['id'];
+$suggestionCap = suggestion_daily_cap($restaurant);
+$showSuggest = $suggestionCap !== 0;
 $errors = [];
 $form = ['id' => 0, 'name' => '', 'name_es' => '', 'description' => '', 'description_es' => '', 'is_active' => true];
 
@@ -123,6 +125,7 @@ render_header('Categories', ['active' => 'categories', 'i18n' => 'nav.categories
   <h1<?= $form['id'] ? ' data-i18n="categories.edit"' : ' data-i18n="nav.categories"' ?>><?= $form['id'] ? 'Edit category' : 'Categories' ?></h1>
   <p data-i18n="categories.lead">Groups such as starters, mains, and drinks. Guests see the name and description for the language they choose.</p>
   <?= menu_capacity_html($categoryCapacity) ?>
+  <?php if ($showSuggest): ?><?= suggestion_usage_html(suggestion_usage_count($restaurantId), $suggestionCap) ?><?php endif; ?>
 </div>
 
 <?php if (!empty($errors['form'])): ?>
@@ -131,7 +134,7 @@ render_header('Categories', ['active' => 'categories', 'i18n' => 'nav.categories
 
 <?php $openEs = !isset($errors['name']) && !isset($errors['description']) && (isset($errors['name_es']) || isset($errors['description_es'])); ?>
 <?php if ($form['id'] || $categoryCapacity['open'] || $errors): ?>
-<form method="post" class="card stack">
+<form method="post" class="card stack"<?php if ($showSuggest): ?> data-suggest-kind="category" data-suggest-url="<?= h(url('/admin/suggest.php')) ?>" data-suggest-restaurant="<?= h((string) $restaurant['name']) ?>"<?php endif; ?>>
   <?= csrf_field() ?>
   <input type="hidden" name="action" value="save">
   <input type="hidden" name="id" value="<?= (int) $form['id'] ?>">
@@ -143,7 +146,10 @@ render_header('Categories', ['active' => 'categories', 'i18n' => 'nav.categories
     <div class="lang-panel" role="tabpanel" id="category-panel-en" aria-labelledby="category-tab-en"<?= $openEs ? ' hidden' : '' ?>>
       <div>
         <label for="name" data-i18n="categories.name">Name</label>
-        <input id="name" name="name" required maxlength="120" value="<?= h($form['name']) ?>"<?= invalid_attr($errors, 'name') ?>>
+        <?php if ($showSuggest): ?><div class="suggest-name"><?php endif; ?>
+          <input id="name" name="name" required maxlength="120" value="<?= h($form['name']) ?>"<?= invalid_attr($errors, 'name') ?>>
+          <?php if ($showSuggest): ?><button class="btn btn-small btn-secondary" type="button" data-suggest="name"><span data-i18n="suggest.button">Suggest</span></button></div>
+        <p class="help suggest-note" data-suggest-note hidden></p><?php endif; ?>
         <?= field_error($errors, 'name') ?>
       </div>
       <div>
@@ -155,7 +161,10 @@ render_header('Categories', ['active' => 'categories', 'i18n' => 'nav.categories
     <div class="lang-panel" role="tabpanel" id="category-panel-es" aria-labelledby="category-tab-es"<?= $openEs ? '' : ' hidden' ?>>
       <div>
         <label for="name_es" data-i18n="categories.name">Name</label>
-        <input id="name_es" name="name_es" maxlength="120" value="<?= h($form['name_es']) ?>"<?= invalid_attr($errors, 'name_es') ?>>
+        <?php if ($showSuggest): ?><div class="suggest-name"><?php endif; ?>
+          <input id="name_es" name="name_es" maxlength="120" value="<?= h($form['name_es']) ?>"<?= invalid_attr($errors, 'name_es') ?>>
+          <?php if ($showSuggest): ?><button class="btn btn-small btn-secondary" type="button" data-suggest="name_es"><span data-i18n="suggest.button">Suggest</span></button></div>
+        <p class="help suggest-note" data-suggest-note hidden></p><?php endif; ?>
         <?= field_error($errors, 'name_es') ?>
       </div>
       <div>

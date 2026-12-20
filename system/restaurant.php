@@ -38,6 +38,7 @@ $form = [
     'category_limit' => isset($restaurant['category_limit']) && $restaurant['category_limit'] !== null ? (string) (int) $restaurant['category_limit'] : '',
     'dish_limit_mode' => in_array((string) ($restaurant['dish_limit_mode'] ?? 'plan'), ['plan', 'custom', 'unlimited'], true) ? (string) $restaurant['dish_limit_mode'] : 'plan',
     'dish_limit' => isset($restaurant['dish_limit']) && $restaurant['dish_limit'] !== null ? (string) (int) $restaurant['dish_limit'] : '',
+    'suggestion_limit' => isset($restaurant['suggestion_limit']) && $restaurant['suggestion_limit'] !== null ? (string) (int) $restaurant['suggestion_limit'] : '',
     'owner_name' => '',
     'owner_email' => '',
 ];
@@ -105,6 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $form['category_limit'] = trim(post('category_limit'));
         $form['dish_limit_mode'] = post('dish_limit_mode');
         $form['dish_limit'] = trim(post('dish_limit'));
+        $form['suggestion_limit'] = trim(post('suggestion_limit'));
         $form['owner_name'] = trim(strip_tags(post('owner_name')));
         $form['owner_email'] = normalize_email(post('owner_email'));
         $ownerPassword = (string) ($_POST['owner_password'] ?? '');
@@ -183,6 +185,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         }
+        $suggestionLimit = null;
+        if ($form['suggestion_limit'] !== '') {
+            $parsed = parse_menu_cap((string) $form['suggestion_limit'], false);
+            if ($parsed['error'] !== null) {
+                $errors['suggestion_limit'] = 'Enter a whole number from 0 to 100000, or leave it blank.';
+            } else {
+                $suggestionLimit = $parsed['value'];
+                $form['suggestion_limit'] = (string) $parsed['value'];
+            }
+        }
 
         $wantsOwner = !$restaurant && ($form['owner_name'] !== '' || $form['owner_email'] !== '' || $ownerPassword !== '');
         if ($wantsOwner) {
@@ -223,6 +235,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $form['category_limit_mode'] === 'custom' ? (int) $form['category_limit'] : null,
                 $form['dish_limit_mode'],
                 $form['dish_limit_mode'] === 'custom' ? (int) $form['dish_limit'] : null,
+                $suggestionLimit,
                 $form['plan_starts_on'],
                 $form['plan_ends_on'],
                 actor_id(),
@@ -232,7 +245,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'UPDATE restaurants
                      SET name = ?, slug = ?, tagline = ?, tagline_es = ?, description = ?, description_es = ?, phone = ?, public_email = ?, address = ?, website = ?,
                          currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, is_active = ?, plan = ?,
-                         category_limit_mode = ?, category_limit = ?, dish_limit_mode = ?, dish_limit = ?,
+                         category_limit_mode = ?, category_limit = ?, dish_limit_mode = ?, dish_limit = ?, suggestion_limit = ?,
                          plan_starts_on = ?, plan_ends_on = ?, updated_by = ?
                      WHERE id = ?'
                 );
@@ -245,8 +258,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     $stmt = $pdo->prepare(
                         'INSERT INTO restaurants
-                         (name, slug, tagline, tagline_es, description, description_es, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active, plan, category_limit_mode, category_limit, dish_limit_mode, dish_limit, plan_starts_on, plan_ends_on, updated_by)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                         (name, slug, tagline, tagline_es, description, description_es, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active, plan, category_limit_mode, category_limit, dish_limit_mode, dish_limit, suggestion_limit, plan_starts_on, plan_ends_on, updated_by)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                     );
                     $stmt->execute($values);
                     $savedId = (int) $pdo->lastInsertId();
@@ -420,6 +433,12 @@ render_header($restaurant ? 'Edit restaurant' : 'Add restaurant', ['active' => '
       <input id="dish_limit" name="dish_limit" type="number" min="0" max="100000" inputmode="numeric" value="<?= h((string) $form['dish_limit']) ?>"<?= invalid_attr($errors, 'dish_limit') ?>>
       <?= field_error($errors, 'dish_limit') ?>
       <p class="help" data-i18n="limits.restaurantHelp">These numbers apply only to this restaurant. The category default uses the limits for Free, Basic, Advanced, or Premium.</p>
+    </div>
+    <div>
+      <label for="suggestion_limit" data-i18n="limits.suggestions">Suggestions per day</label>
+      <input id="suggestion_limit" name="suggestion_limit" type="number" min="0" max="100000" inputmode="numeric" value="<?= h((string) $form['suggestion_limit']) ?>"<?= invalid_attr($errors, 'suggestion_limit') ?>>
+      <p class="help" data-i18n="limits.suggestionBlank">Leave blank to use the category limit.</p>
+      <?= field_error($errors, 'suggestion_limit') ?>
     </div>
     <div class="checkline">
       <input id="show_unavailable" name="show_unavailable" type="checkbox" value="1"<?= checked((bool) $form['show_unavailable']) ?>>

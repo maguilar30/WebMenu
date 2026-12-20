@@ -474,6 +474,9 @@ legend { font-family: var(--serif); padding: 0 0.3rem; }
 .btn-secondary { background: white; border-color: #d9cdbd; color: var(--ink); }
 .btn-danger { background: white; color: var(--danger); border-color: #e7c1c1; }
 .btn-small { padding: 0.35rem 0.7rem; font-size: 0.92rem; }
+.suggest-name { display: flex; gap: 0.5rem; align-items: center; }
+.suggest-name input { flex: 1; min-width: 0; }
+.suggest-note { margin: 0.35rem 0 0; }
 
 .table-wrap { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; }

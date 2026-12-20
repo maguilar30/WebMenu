@@ -28,4 +28,13 @@ return [
         'from_email' => '',
         'from_name' => 'WebMenu',
     ],
+    /**
+     * OpenAI key for menu name and description suggestions.
+     * Leave api_key empty until a restaurant admin should use Suggest.
+     * This file is not uploaded by the deploy script.
+     */
+    'ai' => [
+        'api_key' => '',
+        'model' => 'gpt-4o-mini',
+    ],
 ];

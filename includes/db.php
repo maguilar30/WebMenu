@@ -54,6 +54,7 @@ function ensure_installed(): void
     ensure_reviews();
     ensure_dish_reviews();
     ensure_menu_limits();
+    ensure_suggestion_usage();
     ensure_plan_dates();
     ensure_restaurant_customers();
     ensure_config_audit();
@@ -215,9 +216,15 @@ function ensure_menu_limits(): void
         "CREATE TABLE IF NOT EXISTS plan_limits (
             plan ENUM('free', 'basic', 'advanced', 'premium') PRIMARY KEY,
             max_categories INT UNSIGNED NULL,
-            max_dishes INT UNSIGNED NULL
+            max_dishes INT UNSIGNED NULL,
+            max_suggestions INT UNSIGNED NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
+    $limitColumns = db()->query('SHOW COLUMNS FROM plan_limits')->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('max_suggestions', $limitColumns, true)) {
+        db()->exec('ALTER TABLE plan_limits ADD COLUMN max_suggestions INT UNSIGNED NULL');
+        db()->exec('UPDATE plan_limits SET max_suggestions = 30');
+    }
     $defaults = [
         'free' => [1, 5],
         'basic' => [3, 15],
@@ -225,7 +232,7 @@ function ensure_menu_limits(): void
         'premium' => [null, null],
     ];
     $existing = db()->query('SELECT plan FROM plan_limits')->fetchAll(PDO::FETCH_COLUMN);
-    $insert = db()->prepare('INSERT INTO plan_limits (plan, max_categories, max_dishes) VALUES (?, ?, ?)');
+    $insert = db()->prepare('INSERT INTO plan_limits (plan, max_categories, max_dishes, max_suggestions) VALUES (?, ?, ?, 30)');
     foreach ($defaults as $plan => $caps) {
         if (!in_array($plan, $existing, true)) {
             $insert->execute([$plan, $caps[0], $caps[1]]);
@@ -245,6 +252,30 @@ function ensure_menu_limits(): void
     if (!in_array('dish_limit', $columns, true)) {
         db()->exec('ALTER TABLE restaurants ADD COLUMN dish_limit INT UNSIGNED NULL AFTER dish_limit_mode');
     }
+    if (!in_array('suggestion_limit', $columns, true)) {
+        db()->exec('ALTER TABLE restaurants ADD COLUMN suggestion_limit INT UNSIGNED NULL AFTER dish_limit');
+    }
+}
+
+function ensure_suggestion_usage(): void
+{
+    $exists = db()->query("SHOW TABLES LIKE 'suggestion_usage'")->fetch();
+    if ($exists) {
+        $columns = db()->query('SHOW COLUMNS FROM suggestion_usage')->fetchAll(PDO::FETCH_COLUMN);
+        if (in_array('restaurant_id', $columns, true)) {
+            return;
+        }
+        db()->exec('DROP TABLE suggestion_usage');
+    }
+    db()->exec(
+        'CREATE TABLE suggestion_usage (
+            restaurant_id INT UNSIGNED NOT NULL,
+            used_on DATE NOT NULL,
+            request_count INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (restaurant_id, used_on),
+            CONSTRAINT fk_suggestion_usage_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
 }
 
 function ensure_plan_dates(): void
