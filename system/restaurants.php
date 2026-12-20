@@ -28,6 +28,7 @@ render_header('Restaurants', ['active' => 'restaurants', 'i18n' => 'nav.restaura
         <th data-i18n="restaurants.category">Category</th>
         <th data-i18n="restaurants.owners">Owners</th>
         <th data-i18n="restaurants.dishes">Dishes</th>
+        <th data-i18n="restaurants.period">Plan dates</th>
         <th data-i18n="restaurants.status">Status</th>
         <th></th>
       </tr>
@@ -42,11 +43,15 @@ render_header('Restaurants', ['active' => 'restaurants', 'i18n' => 'nav.restaura
           <td><?php $plan = restaurant_plan(isset($restaurant['plan']) ? (string) $restaurant['plan'] : null); ?><span class="badge" data-i18n="plan.<?= h($plan) ?>"><?= h(ucfirst($plan)) ?></span></td>
           <td><?= (int) $restaurant['owners'] ?></td>
           <td><?= (int) $restaurant['dish_count'] ?></td>
+          <td><?= h(restaurant_plan_day($restaurant, 'plan_starts_on')) ?> – <?= h(restaurant_plan_day($restaurant, 'plan_ends_on')) ?></td>
           <td>
-            <?php if (!(int) $restaurant['is_active']): ?>
+            <?php $state = restaurant_public_state($restaurant); ?>
+            <?php if ($state === 'suspended'): ?>
               <span class="badge badge-off" data-i18n="status.suspended">Suspended</span>
-            <?php elseif (!(int) $restaurant['is_published']): ?>
+            <?php elseif ($state === 'unpublished'): ?>
               <span class="badge badge-off" data-i18n="status.unpublished">Unpublished</span>
+            <?php elseif ($state === 'outside'): ?>
+              <span class="badge badge-off" data-i18n="status.outsidePlan">Outside the plan</span>
             <?php else: ?>
               <span class="badge badge-ok" data-i18n="status.live">Live</span>
             <?php endif; ?>

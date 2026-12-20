@@ -21,7 +21,41 @@ render_header('Dashboard', ['active' => 'dashboard', 'i18n' => 'nav.dashboard'])
   <div class="alert alert-error" role="alert" data-i18n="dash.suspended">A system admin has suspended this restaurant, so guests cannot open the menu.</div>
 <?php elseif (!(int) $restaurant['is_published']): ?>
   <div class="alert alert-info" role="status" data-i18n="dash.unpublished">The menu is unpublished. Guests cannot see it until you turn publishing back on in Branding.</div>
+<?php elseif (!restaurant_plan_is_current($restaurant)): ?>
+  <div class="alert alert-error" role="alert" data-i18n="dash.planDates">This restaurant's plan is outside its dates, so guests cannot open the menu.</div>
 <?php endif; ?>
+
+<?php
+$planStatus = restaurant_plan_status($restaurant);
+$plan = restaurant_plan(isset($restaurant['plan']) ? (string) $restaurant['plan'] : null);
+?>
+<section class="card plan-summary">
+  <div class="card-head">
+    <h2 data-i18n="dash.planTitle">Plan</h2>
+    <?php if ($planStatus === 'current'): ?>
+      <span class="badge badge-ok" data-i18n="dash.planCurrent">Current</span>
+    <?php elseif ($planStatus === 'upcoming'): ?>
+      <span class="badge badge-off" data-i18n="dash.planUpcoming">Has not begun</span>
+    <?php else: ?>
+      <span class="badge badge-off" data-i18n="dash.planFinished">Finished</span>
+    <?php endif; ?>
+  </div>
+  <dl class="plan-facts">
+    <div>
+      <dt data-i18n="dash.planName">Name</dt>
+      <dd data-i18n="plan.<?= h($plan) ?>"><?= h(ucfirst($plan)) ?></dd>
+    </div>
+    <div>
+      <dt data-i18n="restaurant.planStarts">Plan begins</dt>
+      <dd><?= h(restaurant_plan_day($restaurant, 'plan_starts_on')) ?></dd>
+    </div>
+    <div>
+      <dt data-i18n="restaurant.planEnds">Plan finishes</dt>
+      <dd><?= h(restaurant_plan_day($restaurant, 'plan_ends_on')) ?></dd>
+    </div>
+  </dl>
+  <p class="help" data-i18n="dash.planReadOnly">A system admin sets the plan and these dates.</p>
+</section>
 
 <div class="grid-stats">
   <a class="stat" href="<?= h(url('/admin/categories.php')) ?>">

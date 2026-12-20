@@ -42,14 +42,14 @@ $stats = db()->query(
         (SELECT COUNT(*) FROM restaurants) AS restaurants,
         (SELECT COUNT(*) FROM users) AS users,
         (SELECT COUNT(*) FROM dishes) AS dishes,
-        (SELECT COUNT(*) FROM restaurants WHERE is_active = 1 AND is_published = 1) AS live,
+        (SELECT COUNT(*) FROM restaurants WHERE is_active = 1 AND is_published = 1 AND plan_starts_on <= CURDATE() AND plan_ends_on >= CURDATE()) AS live,
         (SELECT COUNT(*) FROM advertisements WHERE is_active = 1) AS ads,
         (SELECT COUNT(*) FROM reviews) AS reviews,
         (SELECT COUNT(*) FROM dish_reviews) AS dish_reviews'
 )->fetch() ?: ['restaurants' => 0, 'users' => 0, 'dishes' => 0, 'live' => 0];
 
 $recent = db()->query(
-    'SELECT id, name, slug, is_active, is_published FROM restaurants ORDER BY created_at DESC LIMIT 5'
+    'SELECT id, name, slug, is_active, is_published, plan_starts_on, plan_ends_on FROM restaurants ORDER BY created_at DESC LIMIT 5'
 )->fetchAll();
 
 render_header('Overview', ['active' => 'overview', 'i18n' => 'nav.overview']);
@@ -121,10 +121,15 @@ render_header('Overview', ['active' => 'overview', 'i18n' => 'nav.overview']);
             <tr>
               <td><?= h((string) $restaurant['name']) ?></td>
               <td>
-                <?php if ((int) $restaurant['is_active'] === 1 && (int) $restaurant['is_published'] === 1): ?>
+                <?php $state = restaurant_public_state($restaurant); ?>
+                <?php if ($state === 'live'): ?>
                   <span class="badge badge-ok" data-i18n="status.live">Live</span>
+                <?php elseif ($state === 'suspended'): ?>
+                  <span class="badge badge-off" data-i18n="status.suspended">Suspended</span>
+                <?php elseif ($state === 'unpublished'): ?>
+                  <span class="badge badge-off" data-i18n="status.unpublished">Unpublished</span>
                 <?php else: ?>
-                  <span class="badge badge-off" data-i18n="status.hidden">Hidden</span>
+                  <span class="badge badge-off" data-i18n="status.outsidePlan">Outside the plan</span>
                 <?php endif; ?>
               </td>
               <td><a href="<?= h(url('/system/restaurant.php?id=' . (int) $restaurant['id'])) ?>" data-i18n="nav.manage">Manage</a></td>

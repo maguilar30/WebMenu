@@ -256,7 +256,7 @@ function menu_context(string $slug): array
         abort_page(404, 'Menu not found', 'That restaurant link does not match a menu.', 'page.menuMissing', 'err.menuMissing');
     }
     $user = current_user();
-    $visible = (int) $restaurant['is_active'] === 1 && (int) $restaurant['is_published'] === 1;
+    $visible = restaurant_is_public($restaurant);
     $canPreview = $user && (
         $user['role'] === 'system_admin'
         || ($user['role'] === 'restaurant_admin' && (int) $user['restaurant_id'] === (int) $restaurant['id'])

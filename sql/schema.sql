@@ -40,6 +40,8 @@ CREATE TABLE restaurants (
   category_limit INT UNSIGNED NULL,
   dish_limit_mode ENUM('plan', 'custom', 'unlimited') NOT NULL DEFAULT 'plan',
   dish_limit INT UNSIGNED NULL,
+  plan_starts_on DATE NOT NULL,
+  plan_ends_on DATE NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_restaurants_slug (slug)
@@ -170,23 +172,23 @@ CREATE TABLE dish_reviews (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO restaurants
-  (name, slug, tagline, tagline_es, description, description_es, phone, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active)
+  (name, slug, tagline, tagline_es, description, description_es, phone, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active, plan_starts_on, plan_ends_on)
 VALUES
   ('Harbor & Rye', 'harbor-and-rye', 'Wood fire, cold sea, warm bread', 'Fuego de leña, mar frío, pan caliente',
    'A neighborhood dining room for grilled fish, oysters, and long dinners.',
    'Un comedor de barrio para pescado a la parrilla, ostras y cenas largas.',
    '(415) 555-0148', '18 Wharf Lane, San Francisco', 'https://example.com',
-   '$', '#1f4e5f', 1, 1, 1);
+   '$', '#1f4e5f', 1, 1, 1, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 1 YEAR));
 SET @harbor := LAST_INSERT_ID();
 
 INSERT INTO restaurants
-  (name, slug, tagline, tagline_es, description, description_es, phone, address, currency_symbol, primary_color, show_unavailable, is_published, is_active)
+  (name, slug, tagline, tagline_es, description, description_es, phone, address, currency_symbol, primary_color, show_unavailable, is_published, is_active, plan_starts_on, plan_ends_on)
 VALUES
   ('Mesa Verde', 'mesa-verde', 'Fire, herbs, and late lunches', 'Fuego, hierbas y almuerzos tardíos',
    'Wood-grilled plates, salsas, and aguas frescas from a small open kitchen.',
    'Platos a la leña, salsas y aguas frescas de una cocina abierta pequeña.',
    '(505) 555-0194', '42 Canyon Road, Santa Fe',
-   '$', '#7a3b24', 1, 1, 1);
+   '$', '#7a3b24', 1, 1, 1, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 1 YEAR));
 SET @mesa := LAST_INSERT_ID();
 
 INSERT INTO users (restaurant_id, role, name, email, password_hash) VALUES

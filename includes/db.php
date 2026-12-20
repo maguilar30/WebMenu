@@ -53,6 +53,7 @@ function ensure_installed(): void
     ensure_reviews();
     ensure_dish_reviews();
     ensure_menu_limits();
+    ensure_plan_dates();
 }
 
 function ensure_category_translations(): void
@@ -178,6 +179,21 @@ function ensure_menu_limits(): void
     if (!in_array('dish_limit', $columns, true)) {
         db()->exec('ALTER TABLE restaurants ADD COLUMN dish_limit INT UNSIGNED NULL AFTER dish_limit_mode');
     }
+}
+
+function ensure_plan_dates(): void
+{
+    $columns = db()->query('SHOW COLUMNS FROM restaurants')->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('plan_starts_on', $columns, true)) {
+        db()->exec('ALTER TABLE restaurants ADD COLUMN plan_starts_on DATE NULL AFTER dish_limit');
+    }
+    if (!in_array('plan_ends_on', $columns, true)) {
+        db()->exec('ALTER TABLE restaurants ADD COLUMN plan_ends_on DATE NULL AFTER plan_starts_on');
+    }
+    db()->exec('UPDATE restaurants SET plan_starts_on = CURDATE() WHERE plan_starts_on IS NULL');
+    db()->exec('UPDATE restaurants SET plan_ends_on = DATE_ADD(plan_starts_on, INTERVAL 1 YEAR) WHERE plan_ends_on IS NULL');
+    db()->exec('ALTER TABLE restaurants MODIFY plan_starts_on DATE NOT NULL');
+    db()->exec('ALTER TABLE restaurants MODIFY plan_ends_on DATE NOT NULL');
 }
 
 function ensure_site_settings(): void

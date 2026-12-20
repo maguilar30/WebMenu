@@ -14,6 +14,7 @@ if ($id > 0 && !$restaurant) {
 
 $errors = [];
 $adminErrors = [];
+$defaultPeriod = default_plan_period();
 $form = [
     'name' => (string) ($restaurant['name'] ?? ''),
     'slug' => (string) ($restaurant['slug'] ?? ''),
@@ -31,6 +32,8 @@ $form = [
     'is_published' => $restaurant ? (int) $restaurant['is_published'] === 1 : true,
     'is_active' => $restaurant ? (int) $restaurant['is_active'] === 1 : true,
     'plan' => restaurant_plan(isset($restaurant['plan']) ? (string) $restaurant['plan'] : 'free'),
+    'plan_starts_on' => $restaurant ? restaurant_plan_day($restaurant, 'plan_starts_on') : $defaultPeriod['start'],
+    'plan_ends_on' => $restaurant ? restaurant_plan_day($restaurant, 'plan_ends_on') : $defaultPeriod['end'],
     'category_limit_mode' => in_array((string) ($restaurant['category_limit_mode'] ?? 'plan'), ['plan', 'custom', 'unlimited'], true) ? (string) $restaurant['category_limit_mode'] : 'plan',
     'category_limit' => isset($restaurant['category_limit']) && $restaurant['category_limit'] !== null ? (string) (int) $restaurant['category_limit'] : '',
     'dish_limit_mode' => in_array((string) ($restaurant['dish_limit_mode'] ?? 'plan'), ['plan', 'custom', 'unlimited'], true) ? (string) $restaurant['dish_limit_mode'] : 'plan',
@@ -96,6 +99,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $form['is_published'] = post_bool('is_published');
         $form['is_active'] = post_bool('is_active');
         $form['plan'] = strtolower(trim(post('plan')));
+        $form['plan_starts_on'] = trim(post('plan_starts_on'));
+        $form['plan_ends_on'] = trim(post('plan_ends_on'));
         $form['category_limit_mode'] = post('category_limit_mode');
         $form['category_limit'] = trim(post('category_limit'));
         $form['dish_limit_mode'] = post('dish_limit_mode');
@@ -147,6 +152,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if (!in_array($form['plan'], restaurant_plans(), true)) {
             $errors['plan'] = 'Choose Free, Basic, Advanced, or Premium.';
+        }
+        $planStart = parse_plan_date($form['plan_starts_on']);
+        $planEnd = parse_plan_date($form['plan_ends_on']);
+        if ($planStart === null) {
+            $errors['plan_starts_on'] = 'Enter the date this plan begins.';
+        } else {
+            $form['plan_starts_on'] = $planStart;
+        }
+        if ($planEnd === null) {
+            $errors['plan_ends_on'] = 'Enter the date this plan finishes.';
+        } else {
+            $form['plan_ends_on'] = $planEnd;
+            if ($planStart !== null && $planEnd < $planStart) {
+                $errors['plan_ends_on'] = 'The plan must finish on or after the day it begins.';
+            }
         }
         foreach (['category' => 'category_limit', 'dish' => 'dish_limit'] as $prefix => $field) {
             $mode = (string) $form[$prefix . '_limit_mode'];
@@ -203,13 +223,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $form['category_limit_mode'] === 'custom' ? (int) $form['category_limit'] : null,
                 $form['dish_limit_mode'],
                 $form['dish_limit_mode'] === 'custom' ? (int) $form['dish_limit'] : null,
+                $form['plan_starts_on'],
+                $form['plan_ends_on'],
             ];
             if ($restaurant) {
                 $stmt = db()->prepare(
                     'UPDATE restaurants
                      SET name = ?, slug = ?, tagline = ?, tagline_es = ?, description = ?, description_es = ?, phone = ?, public_email = ?, address = ?, website = ?,
                          currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, is_active = ?, plan = ?,
-                         category_limit_mode = ?, category_limit = ?, dish_limit_mode = ?, dish_limit = ?
+                         category_limit_mode = ?, category_limit = ?, dish_limit_mode = ?, dish_limit = ?,
+                         plan_starts_on = ?, plan_ends_on = ?
                      WHERE id = ?'
                 );
                 $values[] = (int) $restaurant['id'];
@@ -221,8 +244,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     $stmt = $pdo->prepare(
                         'INSERT INTO restaurants
-                         (name, slug, tagline, tagline_es, description, description_es, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active, plan, category_limit_mode, category_limit, dish_limit_mode, dish_limit)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                         (name, slug, tagline, tagline_es, description, description_es, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active, plan, category_limit_mode, category_limit, dish_limit_mode, dish_limit, plan_starts_on, plan_ends_on)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                     );
                     $stmt->execute($values);
                     $savedId = (int) $pdo->lastInsertId();
@@ -363,6 +386,17 @@ render_header($restaurant ? 'Edit restaurant' : 'Add restaurant', ['active' => '
       </select>
       <p class="help" data-i18n="restaurant.categoryHelp">Advanced and Premium include reviews. Category and dish limits follow this category unless this restaurant has its own.</p>
       <?= field_error($errors, 'plan') ?>
+    </div>
+    <div>
+      <label for="plan_starts_on" data-i18n="restaurant.planStarts">Plan begins</label>
+      <input id="plan_starts_on" name="plan_starts_on" type="date" value="<?= h($form['plan_starts_on']) ?>"<?= invalid_attr($errors, 'plan_starts_on') ?>>
+      <?= field_error($errors, 'plan_starts_on') ?>
+    </div>
+    <div>
+      <label for="plan_ends_on" data-i18n="restaurant.planEnds">Plan finishes</label>
+      <input id="plan_ends_on" name="plan_ends_on" type="date" value="<?= h($form['plan_ends_on']) ?>"<?= invalid_attr($errors, 'plan_ends_on') ?>>
+      <p class="help" data-i18n="restaurant.planHelp">Guests can open the menu only from the first date through the last. A new restaurant starts with one year.</p>
+      <?= field_error($errors, 'plan_ends_on') ?>
     </div>
     <div>
       <label for="category_limit_mode" data-i18n="limits.categories">Categories</label>

@@ -437,6 +437,9 @@ function i18n_message_key(string $message): ?string
         'Enter a symbol such as $ or €.' => 'err.currency',
         'Choose a color.' => 'err.color',
         'Choose Free, Basic, Advanced, or Premium.' => 'err.plan',
+        'Enter the date this plan begins.' => 'err.planStarts',
+        'Enter the date this plan finishes.' => 'err.planEnds',
+        'The plan must finish on or after the day it begins.' => 'err.planOrder',
         'Choose a rating from 1 to 5.' => 'err.rating',
         'Keep the comment to 1000 characters or fewer.' => 'err.reviewBody',
         'Enter the owner name.' => 'err.ownerName',
@@ -527,6 +530,81 @@ function restaurant_plan(?string $plan): string
 {
     $plan = strtolower(trim((string) $plan));
     return in_array($plan, restaurant_plans(), true) ? $plan : 'free';
+}
+
+function default_plan_period(): array
+{
+    $start = new DateTimeImmutable('today');
+    return [
+        'start' => $start->format('Y-m-d'),
+        'end' => $start->modify('+1 year')->format('Y-m-d'),
+    ];
+}
+
+function parse_plan_date(string $value): ?string
+{
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
+        return null;
+    }
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+    if (!$date || $date->format('Y-m-d') !== $value) {
+        return null;
+    }
+    return $value;
+}
+
+function restaurant_plan_day(array $restaurant, string $key): string
+{
+    return substr((string) ($restaurant[$key] ?? ''), 0, 10);
+}
+
+function restaurant_plan_is_current(array $restaurant, ?string $today = null): bool
+{
+    return restaurant_plan_status($restaurant, $today) === 'current';
+}
+
+function restaurant_plan_status(array $restaurant, ?string $today = null): string
+{
+    $today = $today ?? (new DateTimeImmutable('today'))->format('Y-m-d');
+    $start = restaurant_plan_day($restaurant, 'plan_starts_on');
+    $end = restaurant_plan_day($restaurant, 'plan_ends_on');
+    if ($start === '' || $end === '' || $today > $end) {
+        return 'finished';
+    }
+    if ($today < $start) {
+        return 'upcoming';
+    }
+    return 'current';
+}
+
+function restaurant_is_public(array $restaurant): bool
+{
+    return (int) ($restaurant['is_active'] ?? 0) === 1
+        && (int) ($restaurant['is_published'] ?? 0) === 1
+        && restaurant_plan_is_current($restaurant);
+}
+
+function restaurant_plan_window_sql(string $alias = ''): string
+{
+    if ($alias !== '' && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $alias) !== 1) {
+        throw new InvalidArgumentException('Unknown table alias.');
+    }
+    $prefix = $alias === '' ? '' : $alias . '.';
+    return $prefix . 'plan_starts_on <= CURDATE() AND ' . $prefix . 'plan_ends_on >= CURDATE()';
+}
+
+function restaurant_public_state(array $restaurant): string
+{
+    if ((int) ($restaurant['is_active'] ?? 0) !== 1) {
+        return 'suspended';
+    }
+    if ((int) ($restaurant['is_published'] ?? 0) !== 1) {
+        return 'unpublished';
+    }
+    if (!restaurant_plan_is_current($restaurant)) {
+        return 'outside';
+    }
+    return 'live';
 }
 
 function restaurant_accepts_reviews(array $restaurant): bool

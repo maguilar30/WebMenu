@@ -559,7 +559,7 @@ function published_restaurants(string $search = ''): array
     $sql = 'SELECT r.*,
                 (SELECT COUNT(*) FROM dishes d WHERE d.restaurant_id = r.id AND d.is_available = 1) AS dish_count
             FROM restaurants r
-            WHERE r.is_active = 1 AND r.is_published = 1';
+            WHERE r.is_active = 1 AND r.is_published = 1 AND ' . restaurant_plan_window_sql('r');
     $params = [];
     if ($search !== '') {
         $sql .= ' AND (r.name LIKE ? ESCAPE \'\\\\\' OR r.tagline LIKE ? ESCAPE \'\\\\\' OR r.address LIKE ? ESCAPE \'\\\\\')';

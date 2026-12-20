@@ -19,10 +19,10 @@ Restaurant admins cannot open another restaurant's admin pages. System admins ar
 
 - Homepage lists published restaurants and can be searched by name or address.
 - Guests and registered users see an advertising carousel on the homepage. Admins see the directory without the carousel.
-- A menu is available at `/m/{slug}` (for example `/m/harbor-and-rye`) when the restaurant is active and published.
+- A menu is available at `/m/{slug}` (for example `/m/harbor-and-rye`) when the restaurant is active, published, and today's date falls on or between the plan's start and finish.
 - The menu uses the restaurant's color, logo, contact details, categories, and dishes. Unavailable dishes can be hidden or shown as unavailable.
 - Category buttons sit above the dishes. The first click shows only that category. Clicking the same category again shows every category. Clicking a different category switches the filter.
-- Owners and system admins can preview an unpublished menu. Guests cannot.
+- Owners and system admins can still open a menu that guests cannot see, including one that is unpublished or outside its plan dates.
 - The site name and logo, set by a system admin, sit next to each other in the public header, the admin sidebar, and the menu footer. The browser tab uses `favicon.ico`.
 - On a narrow screen the header stacks: the name stays on the first row, and the links, buttons, and language menu wrap below it so they do not cover each other.
 - Advanced and Premium restaurants show a review count on the menu and a page at `/m/{slug}/reviews` (for example `/m/harbor-and-rye/reviews`). Each dish shows its star average beside the name. The written reviews and the form stay closed until the visitor opens **Reviews** on that dish.
@@ -60,6 +60,7 @@ Restaurant admin:
 - Branding: name, English and Spanish tagline and description, logo, colors, phone, address, website, email, currency symbol, publish flag
 - A QR code for that restaurant's public link
 - Their own account password
+- A read-only plan on the dashboard: the name (Free, Basic, Advanced, or Premium), the date it begins, the date it finishes, and whether it is current, has not begun, or has finished
 - On Advanced and Premium: dashboards for restaurant reviews and dish reviews
 
 The admin sidebar shows an icon beside each item and lists the items A–Z in the language currently selected. **View menu** opens that restaurant's public menu in a new tab. A system admin sees **Public directory** in the same list.
@@ -67,6 +68,7 @@ The admin sidebar shows an icon beside each item and lists the items A–Z in th
 System admin:
 
 - Create and edit restaurants, including which account owns each one, both branding languages, and a category: Free, Basic, Advanced, or Premium. Existing restaurants are Free. Reviews are available only to Advanced and Premium. For categories and for dishes, a restaurant can use the category default, a number of its own, or no limit.
+- The dates a plan begins and finishes. A new restaurant starts with one year, from today through the same date next year. Both dates can be changed, and the finish must be on or after the start. The restaurant list shows those dates. A restaurant outside them is marked outside the plan and is hidden from guests.
 - Menu limits, under **Limits**, set those category defaults. A blank field means no limit. The defaults are Free 1 category and 5 dishes, Basic 3 and 15, Advanced 5 categories and no dish limit, and Premium no limit.
 - The site logo and the name shown next to it. Leave the name blank to keep WebMenu. The name can be up to 40 characters.
 - Create users and set or reset any password
