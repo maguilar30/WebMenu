@@ -77,7 +77,7 @@ render_header('Advertising', ['active' => 'ads', 'i18n' => 'nav.advertising']);
   <p data-i18n="ads.lead">Active items appear in the carousel at the top of the public homepage. Price can be left blank.</p>
 </div>
 <p class="btn-row"><a class="btn btn-primary" href="<?= h(url('/system/ad.php')) ?>" data-i18n="ads.add">Add advertisement</a></p>
-<form class="search-bar" method="get">
+<form class="search-bar" method="get" data-auto-filter>
   <label class="sr-only" for="q" data-i18n="ads.search">Search advertisements</label>
   <input id="q" name="q" value="<?= h($q) ?>" data-i18n-placeholder="ads.searchPlaceholder" placeholder="Search title or description" maxlength="80">
   <label class="sr-only" for="status" data-i18n="ads.carousel">Carousel</label>
@@ -92,7 +92,6 @@ render_header('Advertising', ['active' => 'ads', 'i18n' => 'nav.advertising']);
     <option value="yes" data-i18n="ads.hasPrice"<?= selected($priced === 'yes') ?>>Has a price</option>
     <option value="no" data-i18n="ads.noPrice"<?= selected($priced === 'no') ?>>No price</option>
   </select>
-  <button class="btn btn-primary" type="submit" data-i18n="nav.filter">Filter</button>
 </form>
 
 <?php if (!$ads): ?>

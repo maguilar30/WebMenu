@@ -9,9 +9,9 @@ The app is plain PHP 8.2 or newer (including PHP 8.5) and MySQL or MariaDB. It h
 | Role | What they can do |
 | --- | --- |
 | Guest | Browse published menus. No account. Guests must sign in before they can write a review. |
-| Registered user | Same public menus, plus a saved sign-in. Registered customers are the only people who can write restaurant and dish reviews. |
-| Restaurant admin | One restaurant only: categories, dishes, branding, logo, that restaurant's QR code, and, on Advanced and Premium, the review dashboards. Owners cannot write reviews. Log out is in the top bar. |
-| System admin | Every restaurant, user accounts, passwords, the homepage advertising carousel, the site name and logo, and every restaurant and dish review. System admins cannot write reviews. Log out is in the top bar. |
+| Registered user | Same public menus, plus a saved sign-in. A customer can belong to one restaurant, several, or none, and can join or leave a published restaurant. Registered customers are the only people who can write restaurant and dish reviews. |
+| Restaurant admin | One restaurant only: categories, dishes, branding, logo, that restaurant's QR code, the customers registered with it, a change log, and, on Advanced and Premium, the review dashboards. Owners cannot write reviews. The person's name in the top bar opens their account, and log out sits beside it. |
+| System admin | Every restaurant, user accounts, passwords, which restaurants a customer belongs to, the homepage advertising carousel, the site name and logo, a change log for every restaurant, and every restaurant and dish review. System admins cannot write reviews. The person's name in the top bar opens their account, and log out sits beside it. |
 
 Restaurant admins cannot open another restaurant's admin pages. System admins are not tied to a restaurant.
 
@@ -24,7 +24,9 @@ Restaurant admins cannot open another restaurant's admin pages. System admins ar
 - Category buttons sit above the dishes. The first click shows only that category. Clicking the same category again shows every category. Clicking a different category switches the filter.
 - Owners and system admins can still open a menu that guests cannot see, including one that is unpublished or outside its plan dates.
 - The site name and logo, set by a system admin, sit next to each other in the public header, the admin sidebar, and the menu footer. The browser tab uses `favicon.ico`.
+- Links and buttons in the public header and the admin top bar carry an icon for that action. A signed-in person's name is the link to their account. There is no separate Account link.
 - On a narrow screen the header stacks: the name stays on the first row, and the links, buttons, and language menu wrap below it so they do not cover each other.
+- On a restaurant menu, a signed-in customer who is not already registered with that restaurant sees **Register with this restaurant** under the name. Guests still use **Register**.
 - Advanced and Premium restaurants show a review count on the menu and a page at `/m/{slug}/reviews` (for example `/m/harbor-and-rye/reviews`). Each dish shows its star average beside the name. The written reviews and the form stay closed until the visitor opens **Reviews** on that dish.
 
 ## Reviews
@@ -44,6 +46,25 @@ Both owner dashboards filter as soon as a dropdown changes, and the average and 
 
 The system administrator has the same filters, plus the restaurant, and choosing a customer includes that customer's anonymous reviews.
 
+## Restaurant membership
+
+A registered customer can belong to more than one restaurant. Restaurant admins and system admins are never stored as customers.
+
+- Creating an account from a restaurant's registration link registers that person with the restaurant. Signing in with an existing customer account from that same link adds the restaurant. A registration that is not tied to a restaurant does not add one.
+- On the account page, a customer sees each restaurant they belong to and can leave it. They can also choose another published restaurant and join it. Leaving still works if that restaurant is no longer public.
+- A system admin sets a customer's restaurants with checkboxes on the user form. Saving replaces that list. The user list shows those names in the restaurant column. Changing the person to a restaurant admin or a system admin clears the customer restaurants. A restaurant admin still belongs to exactly one restaurant, chosen with a single restaurant field.
+- The restaurant dashboard lists the name and email of each customer registered with that restaurant. The owner does not edit that list.
+
+## Change log
+
+**Change log** is its own page in the restaurant admin menu and in the system admin menu. It is not on the dashboard, the restaurant list, or a restaurant's edit page.
+
+The restaurant admin page shows that restaurant only. The system admin page shows every restaurant and adds a restaurant column and filter.
+
+Each row has the user, area (restaurant, branding, category, or dish), action (created, updated, deleted, toggled, or moved), subject, the change text, and the timestamp. Filters match those fields and apply as soon as a field changes. A text filter matches part of the value. The timestamp filter is one calendar day. The page shows the latest 200 matching rows. The log keeps the name of the person who made the change, including after that account is deleted.
+
+Categories, dishes, and restaurants also store who last updated them. That name appears under the category or dish when it is known.
+
 ## Language
 
 A language menu at the top of each page switches static labels between Spanish and English. Spanish is selected until a visitor chooses English. The browser remembers that choice.
@@ -61,6 +82,8 @@ Restaurant admin:
 - A QR code for that restaurant's public link
 - Their own account password
 - A read-only plan on the dashboard: the name (Free, Basic, Advanced, or Premium), the date it begins, the date it finishes, and whether it is current, has not begun, or has finished
+- The customers registered with that restaurant, listed on the dashboard
+- A change log for that restaurant
 - On Advanced and Premium: dashboards for restaurant reviews and dish reviews
 
 The admin sidebar shows an icon beside each item and lists the items A–Z in the language currently selected. **View menu** opens that restaurant's public menu in a new tab. A system admin sees **Public directory** in the same list.
@@ -71,8 +94,10 @@ System admin:
 - The dates a plan begins and finishes. A new restaurant starts with one year, from today through the same date next year. Both dates can be changed, and the finish must be on or after the start. The restaurant list shows those dates. A restaurant outside them is marked outside the plan and is hidden from guests.
 - Menu limits, under **Limits**, set those category defaults. A blank field means no limit. The defaults are Free 1 category and 5 dishes, Basic 3 and 15, Advanced 5 categories and no dish limit, and Premium no limit.
 - The site logo and the name shown next to it. Leave the name blank to keep WebMenu. The name can be up to 40 characters.
-- Create users and set or reset any password
-- Homepage ads: image, title, description, optional price, show or hide, order, edit, and delete
+- Create users and set or reset any password. The user list filters by name, email, and role as soon as the field changes, and shows the restaurants a customer belongs to.
+- Choose the restaurants a registered customer belongs to
+- A change log for every restaurant, with the same filters plus the restaurant
+- Homepage ads: image, title, description, optional price, show or hide, order, edit, and delete. The list filters by title, description, whether the ad is in the carousel, and whether it has a price, as soon as a field changes.
 - Dashboards for every restaurant review and every dish review. The customer stays visible when a review was published without a name.
 
 Photos are JPG, PNG, WEBP, or GIF, up to 5 MB and 8000 pixels on a side. The app asks PHP to allow uploads up to 8 MB (`upload_max_filesize`) and forms up to 16 MB (`post_max_size`).
@@ -113,10 +138,12 @@ These accounts are created by `sql/schema.sql`. Change them before anyone else c
 
 Harbor & Rye is at `/m/harbor-and-rye`. Mesa Verde is at `/m/mesa-verde`.
 
-## Password reset
+## Email
 
-- With `env` set to `local`, the forgot-password page shows the reset link on screen. Local XAMPP is not set up to send mail.
-- With `env` set to `production`, the app sends the link with PHP `mail()`. Set `mail.from_email` to a real mailbox on the hosted domain (the envelope sender is that address). If sending fails, the reset is cancelled and the page asks you to fix the From address or have a system admin set the password.
+Welcome and password-reset messages use the site name and logo. Spanish comes first and English follows. A welcome sent from a restaurant's registration link also names that restaurant and shows its logo when one is on file. If the restaurant has no logo, the message shows the restaurant's initial. A registration that is not tied to a restaurant has no restaurant block.
+
+- With `env` set to `local`, mail is not sent. After registration, the next page shows the welcome message. On the forgot-password page, a matching account shows the reset message and a button that opens the reset link.
+- With `env` set to `production`, the app sends both messages with PHP `mail()`. Set `mail.from_email` to a real mailbox on the hosted domain (the envelope sender is that address). If the welcome message cannot be sent, the account is still created and the page says so. If the reset message cannot be sent, the reset is cancelled and the page asks you to fix the From address or have a system admin set the password.
 
 Reset links expire after one hour. A system admin can still set any user's password directly.
 
@@ -156,8 +183,8 @@ Changed files can be uploaded from this computer with `deploy/upload-webhostingp
 | --- | --- |
 | `index.php`, `menu.php`, `reviews.php` | Public directory, a restaurant menu, and that restaurant's reviews |
 | `login.php`, `register.php`, `account.php`, `forgot-password.php`, `reset-password.php` | Accounts |
-| `admin/` | Restaurant admin, including the review dashboards |
-| `system/` | System admin, including ads, menu limits, and the review dashboards |
+| `admin/` | Restaurant admin, including the change log and the review dashboards |
+| `system/` | System admin, including ads, menu limits, the change log, and the review dashboards |
 | `includes/` | Database, auth, uploads, and page layout |
 | `config/app.php` | Environment, database, and mail |
 | `sql/schema.sql` | Fresh database and demo data |

@@ -51,6 +51,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('success', 'Password updated.');
             redirect(url('/account.php'));
         }
+    } elseif ($action === 'join' && ($user['role'] ?? '') === 'user') {
+        $restaurantId = (int) post('restaurant_id');
+        $restaurant = $restaurantId > 0 ? find_restaurant($restaurantId) : null;
+        if (!$restaurant || !restaurant_is_public($restaurant)) {
+            $errors['restaurant_id'] = 'Choose an available restaurant.';
+        } elseif (customer_belongs_to_restaurant((int) $user['id'], $restaurantId)) {
+            flash('success', 'You are already registered with ' . $restaurant['name'] . '.', 'flash.alreadyRestaurant', ['name' => (string) $restaurant['name']]);
+            redirect(url('/account.php'));
+        } else {
+            attach_restaurant_customer((int) $user['id'], $restaurantId);
+            flash('success', 'You are registered with ' . $restaurant['name'] . '.', 'flash.joinedRestaurant', ['name' => (string) $restaurant['name']]);
+            redirect(url('/account.php'));
+        }
+    } elseif ($action === 'leave' && ($user['role'] ?? '') === 'user') {
+        $restaurantId = (int) post('restaurant_id');
+        $restaurant = $restaurantId > 0 ? find_restaurant($restaurantId) : null;
+        if ($restaurant && detach_restaurant_customer((int) $user['id'], $restaurantId)) {
+            flash('success', 'You are no longer registered with ' . $restaurant['name'] . '.', 'flash.leftRestaurant', ['name' => (string) $restaurant['name']]);
+        }
+        redirect(url('/account.php'));
     }
 }
 
@@ -60,6 +80,60 @@ render_header('Account', ['active' => 'account', 'noindex' => true, 'i18n' => 'a
   <h1 data-i18n="account.title">Account</h1>
   <p><?= role_html((string) $user['role']) ?><?php if (!empty($user['restaurant_name'])): ?> · <?= h((string) $user['restaurant_name']) ?><?php endif; ?></p>
 </div>
+<?php if (($user['role'] ?? '') === 'user'): ?>
+  <?php
+    $memberships = customer_restaurants((int) $user['id']);
+    $memberIds = [];
+    foreach ($memberships as $membership) {
+        $memberIds[] = (int) $membership['id'];
+    }
+    $availableRestaurants = [];
+    foreach (published_restaurants() as $restaurant) {
+        if (!in_array((int) $restaurant['id'], $memberIds, true)) {
+            $availableRestaurants[] = $restaurant;
+        }
+    }
+  ?>
+  <section class="card stack">
+    <h2 data-i18n="account.restaurants">Restaurants</h2>
+    <?php if (!$memberships): ?>
+      <p class="help" data-i18n="account.noRestaurants">This account is not registered with a restaurant yet.</p>
+    <?php else: ?>
+      <ul class="account-restaurants">
+        <?php foreach ($memberships as $membership): ?>
+          <li>
+            <a href="<?= h(url(menu_path((string) $membership['slug']))) ?>"><?= h((string) $membership['name']) ?></a>
+            <form method="post">
+              <?= csrf_field() ?>
+              <input type="hidden" name="action" value="leave">
+              <input type="hidden" name="restaurant_id" value="<?= (int) $membership['id'] ?>">
+              <button class="btn btn-small btn-secondary" type="submit" data-i18n="account.leave">Unsubscribe</button>
+            </form>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+    <?php if ($availableRestaurants): ?>
+      <form method="post" class="stack">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="join">
+        <div>
+          <label for="restaurant_id" data-i18n="account.join">Add a restaurant</label>
+          <select id="restaurant_id" name="restaurant_id" required<?= invalid_attr($errors, 'restaurant_id') ?>>
+            <option value="" data-i18n="account.chooseRestaurant">Choose a restaurant</option>
+            <?php foreach ($availableRestaurants as $restaurant): ?>
+              <option value="<?= (int) $restaurant['id'] ?>"<?= selected((string) $restaurant['id'] === (string) post('restaurant_id')) ?>><?= h((string) $restaurant['name']) ?></option>
+            <?php endforeach; ?>
+          </select>
+          <?= field_error($errors, 'restaurant_id') ?>
+        </div>
+        <button class="btn btn-secondary" type="submit" data-i18n="account.joinButton">Register with this restaurant</button>
+      </form>
+    <?php elseif ($memberships): ?>
+      <p class="help" data-i18n="account.allRestaurants">You are already registered with every available restaurant.</p>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
 
 <div class="split">
   <form method="post" class="card stack">

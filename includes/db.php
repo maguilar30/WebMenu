@@ -54,6 +54,50 @@ function ensure_installed(): void
     ensure_dish_reviews();
     ensure_menu_limits();
     ensure_plan_dates();
+    ensure_restaurant_customers();
+    ensure_config_audit();
+}
+
+function ensure_updated_by(string $table, string $constraint): void
+{
+    $columns = db()->query('SHOW COLUMNS FROM ' . $table)->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('updated_by', $columns, true)) {
+        db()->exec('ALTER TABLE ' . $table . ' ADD COLUMN updated_by INT UNSIGNED NULL AFTER updated_at');
+    }
+    $existing = db()->prepare(
+        'SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = ?'
+    );
+    $existing->execute([$table, $constraint]);
+    if (!$existing->fetchColumn()) {
+        db()->exec(
+            'ALTER TABLE ' . $table . ' ADD CONSTRAINT ' . $constraint
+            . ' FOREIGN KEY (updated_by) REFERENCES users (id) ON DELETE SET NULL'
+        );
+    }
+}
+
+function ensure_config_audit(): void
+{
+    ensure_updated_by('restaurants', 'fk_restaurants_updated_by');
+    ensure_updated_by('categories', 'fk_categories_updated_by');
+    ensure_updated_by('dishes', 'fk_dishes_updated_by');
+    db()->exec(
+        "CREATE TABLE IF NOT EXISTS change_log (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            restaurant_id INT UNSIGNED NOT NULL,
+            user_id INT UNSIGNED NULL,
+            user_name VARCHAR(120) NOT NULL,
+            area ENUM('restaurant', 'branding', 'category', 'dish') NOT NULL,
+            action ENUM('created', 'updated', 'deleted', 'toggled', 'moved') NOT NULL,
+            subject VARCHAR(160) NOT NULL,
+            change_text VARCHAR(500) NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY idx_change_log_restaurant (restaurant_id, id),
+            CONSTRAINT fk_change_log_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
+            CONSTRAINT fk_change_log_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
 }
 
 function ensure_category_translations(): void
@@ -194,6 +238,21 @@ function ensure_plan_dates(): void
     db()->exec('UPDATE restaurants SET plan_ends_on = DATE_ADD(plan_starts_on, INTERVAL 1 YEAR) WHERE plan_ends_on IS NULL');
     db()->exec('ALTER TABLE restaurants MODIFY plan_starts_on DATE NOT NULL');
     db()->exec('ALTER TABLE restaurants MODIFY plan_ends_on DATE NOT NULL');
+}
+
+function ensure_restaurant_customers(): void
+{
+    db()->exec(
+        'CREATE TABLE IF NOT EXISTS restaurant_customers (
+            restaurant_id INT UNSIGNED NOT NULL,
+            user_id INT UNSIGNED NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (restaurant_id, user_id),
+            KEY idx_restaurant_customers_user (user_id),
+            CONSTRAINT fk_restaurant_customers_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
+            CONSTRAINT fk_restaurant_customers_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
 }
 
 function ensure_site_settings(): void

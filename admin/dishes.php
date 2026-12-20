@@ -14,18 +14,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($dish && $action === 'delete') {
         delete_upload(isset($dish['image_path']) ? (string) $dish['image_path'] : null);
         db()->prepare('DELETE FROM dishes WHERE id = ? AND restaurant_id = ?')->execute([$id, $restaurantId]);
+        record_config_change($restaurantId, 'dish', 'deleted', (string) $dish['name']);
         flash('success', 'Dish deleted.');
     } elseif ($dish && $action === 'toggle') {
-        db()->prepare('UPDATE dishes SET is_available = IF(is_available = 1, 0, 1) WHERE id = ? AND restaurant_id = ?')
-            ->execute([$id, $restaurantId]);
+        db()->prepare('UPDATE dishes SET is_available = IF(is_available = 1, 0, 1), updated_by = ? WHERE id = ? AND restaurant_id = ?')
+            ->execute([actor_id(), $id, $restaurantId]);
+        record_config_change($restaurantId, 'dish', 'toggled', (string) $dish['name']);
     } elseif ($dish && $action === 'move') {
-        reorder_sibling(
+        if (reorder_sibling(
             'dishes',
             $restaurantId,
             $id,
             post('direction') === 'down' ? 'down' : 'up',
             (int) $dish['category_id']
-        );
+        )) {
+            stamp_updated_by('dishes', $id);
+            record_config_change($restaurantId, 'dish', 'moved', (string) $dish['name']);
+        }
     }
     redirect(url('/admin/dishes.php'));
 }
@@ -33,7 +38,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $categories = db()->prepare('SELECT * FROM categories WHERE restaurant_id = ? ORDER BY sort_order, id');
 $categories->execute([$restaurantId]);
 $categories = $categories->fetchAll();
-$dishStmt = db()->prepare('SELECT * FROM dishes WHERE restaurant_id = ? ORDER BY sort_order, id');
+$dishStmt = db()->prepare(
+    'SELECT d.*, u.name AS updated_by_name
+     FROM dishes d
+     LEFT JOIN users u ON u.id = d.updated_by
+     WHERE d.restaurant_id = ?
+     ORDER BY d.sort_order, d.id'
+);
 $dishStmt->execute([$restaurantId]);
 $byCategory = [];
 foreach ($dishStmt->fetchAll() as $dish) {
@@ -90,6 +101,7 @@ render_header('Dishes', ['active' => 'dishes', 'i18n' => 'nav.dishes']);
                     <?php if (!empty($dish['description']) || !empty($dish['description_es'])): ?>
                       <p class="meta"<?= bilingual_attrs(isset($dish['description']) ? (string) $dish['description'] : null, isset($dish['description_es']) ? (string) $dish['description_es'] : null) ?> data-lang-breaks><?= nl2br(h(bilingual_text(isset($dish['description']) ? (string) $dish['description'] : null, isset($dish['description_es']) ? (string) $dish['description_es'] : null))) ?></p>
                     <?php endif; ?>
+                    <?= editor_note_name(isset($dish['updated_by_name']) ? (string) $dish['updated_by_name'] : '') ?>
                   </td>
                   <td><?= h(money($symbol, $dish['price'])) ?></td>
                   <td><?= (int) $dish['is_available'] === 1 ? '<span class="badge badge-ok" data-i18n="status.available">Available</span>' : '<span class="badge badge-off" data-i18n="menu.unavailable">Unavailable</span>' ?></td>

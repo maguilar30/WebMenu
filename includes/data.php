@@ -88,6 +88,92 @@ function find_restaurant_by_slug(string $slug): ?array
     return $row ?: null;
 }
 
+function customer_restaurant_from_request(): ?array
+{
+    $slug = strtolower(trim((string) ($_POST['restaurant'] ?? $_GET['restaurant'] ?? '')));
+    if (!valid_slug($slug)) {
+        return null;
+    }
+    return find_restaurant_by_slug($slug);
+}
+
+function attach_restaurant_customer(int $userId, int $restaurantId): bool
+{
+    $stmt = db()->prepare('INSERT IGNORE INTO restaurant_customers (restaurant_id, user_id) VALUES (?, ?)');
+    $stmt->execute([$restaurantId, $userId]);
+    return $stmt->rowCount() > 0;
+}
+
+function detach_restaurant_customer(int $userId, int $restaurantId): bool
+{
+    $stmt = db()->prepare('DELETE FROM restaurant_customers WHERE user_id = ? AND restaurant_id = ?');
+    $stmt->execute([$userId, $restaurantId]);
+    return $stmt->rowCount() > 0;
+}
+
+function replace_customer_restaurants(int $userId, array $restaurantIds): void
+{
+    $wanted = [];
+    foreach ($restaurantIds as $restaurantId) {
+        $restaurantId = (int) $restaurantId;
+        if ($restaurantId > 0) {
+            $wanted[$restaurantId] = $restaurantId;
+        }
+    }
+    $valid = [];
+    if ($wanted) {
+        $marks = implode(',', array_fill(0, count($wanted), '?'));
+        $stmt = db()->prepare('SELECT id FROM restaurants WHERE id IN (' . $marks . ')');
+        $stmt->execute(array_values($wanted));
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $restaurantId) {
+            $valid[] = (int) $restaurantId;
+        }
+    }
+    db()->prepare('DELETE FROM restaurant_customers WHERE user_id = ?')->execute([$userId]);
+    $insert = db()->prepare('INSERT INTO restaurant_customers (restaurant_id, user_id) VALUES (?, ?)');
+    foreach ($valid as $restaurantId) {
+        $insert->execute([$restaurantId, $userId]);
+    }
+}
+
+function clear_customer_restaurants(int $userId): void
+{
+    db()->prepare('DELETE FROM restaurant_customers WHERE user_id = ?')->execute([$userId]);
+}
+
+function customer_belongs_to_restaurant(int $userId, int $restaurantId): bool
+{
+    $stmt = db()->prepare('SELECT 1 FROM restaurant_customers WHERE user_id = ? AND restaurant_id = ? LIMIT 1');
+    $stmt->execute([$userId, $restaurantId]);
+    return (bool) $stmt->fetchColumn();
+}
+
+function customer_restaurants(int $userId): array
+{
+    $stmt = db()->prepare(
+        'SELECT r.id, r.name, r.slug
+         FROM restaurant_customers rc
+         INNER JOIN restaurants r ON r.id = rc.restaurant_id
+         WHERE rc.user_id = ?
+         ORDER BY r.name'
+    );
+    $stmt->execute([$userId]);
+    return $stmt->fetchAll();
+}
+
+function restaurant_customers(int $restaurantId): array
+{
+    $stmt = db()->prepare(
+        'SELECT u.id, u.name, u.email
+         FROM restaurant_customers rc
+         INNER JOIN users u ON u.id = rc.user_id
+         WHERE rc.restaurant_id = ? AND u.role = \'user\'
+         ORDER BY u.name, u.email'
+    );
+    $stmt->execute([$restaurantId]);
+    return $stmt->fetchAll();
+}
+
 function slug_taken(string $slug, ?int $ignoreId = null): bool
 {
     $sql = 'SELECT id FROM restaurants WHERE slug = ?';
@@ -613,13 +699,13 @@ function next_sort(string $table, int $restaurantId, ?int $categoryId = null): i
     return (int) $stmt->fetchColumn();
 }
 
-function reorder_sibling(string $table, int $restaurantId, int $id, string $direction, ?int $categoryId = null): void
+function reorder_sibling(string $table, int $restaurantId, int $id, string $direction, ?int $categoryId = null): bool
 {
     if (!in_array($table, ['categories', 'dishes'], true)) {
         throw new InvalidArgumentException('Unknown table.');
     }
     if (!in_array($direction, ['up', 'down'], true)) {
-        return;
+        return false;
     }
     $sql = "SELECT id FROM {$table} WHERE restaurant_id = ?";
     $params = [$restaurantId];
@@ -633,11 +719,11 @@ function reorder_sibling(string $table, int $restaurantId, int $id, string $dire
     $ids = array_map(static fn (array $row): int => (int) $row['id'], $stmt->fetchAll());
     $index = array_search($id, $ids, true);
     if ($index === false) {
-        return;
+        return false;
     }
     $swapWith = $direction === 'up' ? $index - 1 : $index + 1;
     if (!isset($ids[$swapWith])) {
-        return;
+        return false;
     }
     $current = $ids[$index];
     $ids[$index] = $ids[$swapWith];
@@ -657,6 +743,140 @@ function reorder_sibling(string $table, int $restaurantId, int $id, string $dire
         }
         throw $e;
     }
+    return true;
+}
+
+function actor_id(): ?int
+{
+    $user = current_user();
+    return $user ? (int) $user['id'] : null;
+}
+
+function stamp_updated_by(string $table, int $id): void
+{
+    if (!in_array($table, ['restaurants', 'categories', 'dishes'], true) || $id <= 0) {
+        return;
+    }
+    $actor = actor_id();
+    if ($actor === null) {
+        return;
+    }
+    db()->prepare('UPDATE ' . $table . ' SET updated_by = ? WHERE id = ?')->execute([$actor, $id]);
+}
+
+function record_config_change(int $restaurantId, string $area, string $action, string $subject): void
+{
+    $sentences = [
+        'restaurant.created' => 'Created the restaurant {name}',
+        'restaurant.updated' => 'Updated the restaurant {name}',
+        'branding.updated' => 'Updated branding for {name}',
+        'category.created' => 'Added the category {name}',
+        'category.updated' => 'Updated the category {name}',
+        'category.deleted' => 'Deleted the category {name}',
+        'category.toggled' => 'Changed visibility of the category {name}',
+        'category.moved' => 'Reordered the category {name}',
+        'dish.created' => 'Added the dish {name}',
+        'dish.updated' => 'Updated the dish {name}',
+        'dish.deleted' => 'Deleted the dish {name}',
+        'dish.toggled' => 'Changed availability of the dish {name}',
+        'dish.moved' => 'Reordered the dish {name}',
+    ];
+    $key = $area . '.' . $action;
+    if (!isset($sentences[$key]) || $restaurantId <= 0) {
+        return;
+    }
+    $subject = trim(preg_replace('/[\r\n\x00]+/', ' ', $subject) ?? '');
+    if (function_exists('mb_substr')) {
+        $subject = mb_substr($subject, 0, 160);
+    } else {
+        $subject = substr($subject, 0, 160);
+    }
+    if ($subject === '') {
+        $subject = 'Item';
+    }
+    $change = str_replace('{name}', $subject, $sentences[$key]);
+    $user = current_user();
+    $name = trim((string) ($user['name'] ?? ''));
+    if ($name === '') {
+        $name = 'System';
+    }
+    db()->prepare(
+        'INSERT INTO change_log (restaurant_id, user_id, user_name, area, action, subject, change_text)
+         VALUES (?, ?, ?, ?, ?, ?, ?)'
+    )->execute([$restaurantId, $user ? (int) $user['id'] : null, $name, $area, $action, $subject, $change]);
+}
+
+function change_log_areas(): array
+{
+    return ['restaurant', 'branding', 'category', 'dish'];
+}
+
+function change_log_actions(): array
+{
+    return ['created', 'updated', 'deleted', 'toggled', 'moved'];
+}
+
+function change_log_filters(): array
+{
+    $user = trim((string) ($_GET['user'] ?? ''));
+    $subject = trim((string) ($_GET['subject'] ?? ''));
+    $change = trim((string) ($_GET['change'] ?? ''));
+    $area = (string) ($_GET['area'] ?? '');
+    $action = (string) ($_GET['action'] ?? '');
+    $logged = parse_plan_date(trim((string) ($_GET['logged'] ?? '')));
+    return [
+        'user' => function_exists('mb_substr') ? mb_substr($user, 0, 80) : substr($user, 0, 80),
+        'area' => in_array($area, change_log_areas(), true) ? $area : '',
+        'action' => in_array($action, change_log_actions(), true) ? $action : '',
+        'subject' => function_exists('mb_substr') ? mb_substr($subject, 0, 80) : substr($subject, 0, 80),
+        'change' => function_exists('mb_substr') ? mb_substr($change, 0, 80) : substr($change, 0, 80),
+        'logged' => $logged ?? '',
+        'restaurant' => max(0, (int) ($_GET['restaurant'] ?? 0)),
+    ];
+}
+
+function query_change_log(?int $restaurantId, array $filters): array
+{
+    $sql = 'SELECT c.created_at, c.user_name, c.area, c.action, c.subject, c.change_text, r.name AS restaurant_name
+            FROM change_log c
+            INNER JOIN restaurants r ON r.id = c.restaurant_id
+            WHERE 1 = 1';
+    $params = [];
+    if ($restaurantId !== null) {
+        $sql .= ' AND c.restaurant_id = ?';
+        $params[] = $restaurantId;
+    } elseif (($filters['restaurant'] ?? 0) > 0) {
+        $sql .= ' AND c.restaurant_id = ?';
+        $params[] = (int) $filters['restaurant'];
+    }
+    if (($filters['user'] ?? '') !== '') {
+        $sql .= ' AND c.user_name LIKE ? ESCAPE \'\\\\\'';
+        $params[] = '%' . like_escape((string) $filters['user']) . '%';
+    }
+    if (($filters['area'] ?? '') !== '') {
+        $sql .= ' AND c.area = ?';
+        $params[] = $filters['area'];
+    }
+    if (($filters['action'] ?? '') !== '') {
+        $sql .= ' AND c.action = ?';
+        $params[] = $filters['action'];
+    }
+    if (($filters['subject'] ?? '') !== '') {
+        $sql .= ' AND c.subject LIKE ? ESCAPE \'\\\\\'';
+        $params[] = '%' . like_escape((string) $filters['subject']) . '%';
+    }
+    if (($filters['change'] ?? '') !== '') {
+        $sql .= ' AND c.change_text LIKE ? ESCAPE \'\\\\\'';
+        $params[] = '%' . like_escape((string) $filters['change']) . '%';
+    }
+    if (($filters['logged'] ?? '') !== '') {
+        $sql .= ' AND DATE(c.created_at) = ?';
+        $params[] = $filters['logged'];
+    }
+    $sql .= ' ORDER BY c.id DESC LIMIT 200';
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
 }
 
 function remove_restaurant_uploads(int $restaurantId): void

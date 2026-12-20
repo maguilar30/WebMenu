@@ -57,6 +57,23 @@ $plan = restaurant_plan(isset($restaurant['plan']) ? (string) $restaurant['plan'
   <p class="help" data-i18n="dash.planReadOnly">A system admin sets the plan and these dates.</p>
 </section>
 
+<?php $customers = restaurant_customers((int) $restaurant['id']); ?>
+<section class="card">
+  <div class="card-head">
+    <h2 data-i18n="dash.customers">Customers</h2>
+    <span class="badge"><?= count($customers) ?></span>
+  </div>
+  <?php if (!$customers): ?>
+    <p class="help" data-i18n="dash.noCustomers">No customer has registered from this menu yet.</p>
+  <?php else: ?>
+    <ul class="account-restaurants">
+      <?php foreach ($customers as $customer): ?>
+        <li><?= h((string) $customer['name']) ?> · <?= h((string) $customer['email']) ?></li>
+      <?php endforeach; ?>
+    </ul>
+  <?php endif; ?>
+</section>
+
 <div class="grid-stats">
   <a class="stat" href="<?= h(url('/admin/categories.php')) ?>">
     <span class="stat-value"><?= (int) $counts['categories'] ?></span>

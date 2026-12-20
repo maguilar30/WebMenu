@@ -11,17 +11,34 @@ if ($user) {
 $errors = [];
 $email = '';
 $next = safe_next((string) ($_GET['next'] ?? $_POST['next'] ?? '')) ?? '';
+$restaurant = customer_restaurant_from_request();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $email = normalize_email(post('email'));
     $password = (string) ($_POST['password'] ?? '');
+    $restaurant = customer_restaurant_from_request();
     if ($email === '' || $password === '') {
         $errors['form'] = 'Enter your email and password.';
     } else {
         $result = attempt_login($email, $password);
         if ($result['ok']) {
-            $destination = $next !== '' ? $next : home_for(current_user() ?? $result['user']);
+            $logged = current_user() ?? $result['user'];
+            if ($restaurant && ($logged['role'] ?? '') === 'user') {
+                $joined = attach_restaurant_customer((int) $logged['id'], (int) $restaurant['id']);
+                $message = $joined
+                    ? 'You are registered with ' . $restaurant['name'] . '.'
+                    : 'You are already registered with ' . $restaurant['name'] . '.';
+                $key = $joined ? 'flash.joinedRestaurant' : 'flash.alreadyRestaurant';
+                flash('success', $message, $key, ['name' => (string) $restaurant['name']]);
+            }
+            if ($next !== '') {
+                $destination = $next;
+            } elseif ($restaurant && ($logged['role'] ?? '') === 'user') {
+                $destination = url(menu_path((string) $restaurant['slug']));
+            } else {
+                $destination = home_for($logged);
+            }
             redirect($destination);
         }
         $errors['form'] = (string) ($result['error'] ?? 'Those credentials do not match an account.');
@@ -44,6 +61,9 @@ render_header('Log in', ['active' => 'login', 'narrow' => true, 'noindex' => tru
     <?php if ($next !== ''): ?>
       <input type="hidden" name="next" value="<?= h($next) ?>">
     <?php endif; ?>
+    <?php if ($restaurant): ?>
+      <input type="hidden" name="restaurant" value="<?= h((string) $restaurant['slug']) ?>">
+    <?php endif; ?>
     <div>
       <label for="email" data-i18n="auth.email">Email</label>
       <input id="email" name="email" type="email" autocomplete="username" required maxlength="190" value="<?= h($email) ?>">
@@ -57,6 +77,6 @@ render_header('Log in', ['active' => 'login', 'narrow' => true, 'noindex' => tru
       <a href="<?= h(url('/forgot-password.php')) ?>" data-i18n="auth.forgot">Forgot password</a>
     </div>
   </form>
-  <p class="help"><span data-i18n="auth.newHere">New here?</span> <a href="<?= h(url('/register.php')) ?>" data-i18n="auth.createGuest">Create a guest account</a>. <span data-i18n="auth.browse">You can also browse menus without one.</span></p>
+  <p class="help"><span data-i18n="auth.newHere">New here?</span> <a href="<?= h(url('/register.php' . ($restaurant ? '?restaurant=' . rawurlencode((string) $restaurant['slug']) : ''))) ?>" data-i18n="auth.createGuest">Create a guest account</a>. <span data-i18n="auth.browse">You can also browse menus without one.</span></p>
 </div>
 <?php render_footer(); ?>

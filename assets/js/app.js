@@ -180,10 +180,25 @@
     }
   }
 
+  var roleSelect = document.querySelector("[data-user-role]");
+  if (roleSelect) {
+    var syncRoleFields = function () {
+      var role = roleSelect.value;
+      document.querySelectorAll("[data-role-admin]").forEach(function (field) {
+        field.hidden = role !== "restaurant_admin";
+      });
+      document.querySelectorAll("[data-role-customer]").forEach(function (field) {
+        field.hidden = role !== "user";
+      });
+    };
+    roleSelect.addEventListener("change", syncRoleFields);
+    syncRoleFields();
+  }
+
   document.querySelectorAll("[data-auto-filter]").forEach(function (form) {
     form.addEventListener("change", function (event) {
       var field = event.target;
-      if (!field || !field.matches || !field.matches("select")) return;
+      if (!field || !field.matches || !field.matches("select, input[type='text'], input[type='search'], input[type='date'], input:not([type])")) return;
       if (form.requestSubmit) form.requestSubmit();
       else form.submit();
     });

@@ -225,6 +225,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $form['dish_limit_mode'] === 'custom' ? (int) $form['dish_limit'] : null,
                 $form['plan_starts_on'],
                 $form['plan_ends_on'],
+                actor_id(),
             ];
             if ($restaurant) {
                 $stmt = db()->prepare(
@@ -232,7 +233,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                      SET name = ?, slug = ?, tagline = ?, tagline_es = ?, description = ?, description_es = ?, phone = ?, public_email = ?, address = ?, website = ?,
                          currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, is_active = ?, plan = ?,
                          category_limit_mode = ?, category_limit = ?, dish_limit_mode = ?, dish_limit = ?,
-                         plan_starts_on = ?, plan_ends_on = ?
+                         plan_starts_on = ?, plan_ends_on = ?, updated_by = ?
                      WHERE id = ?'
                 );
                 $values[] = (int) $restaurant['id'];
@@ -244,8 +245,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     $stmt = $pdo->prepare(
                         'INSERT INTO restaurants
-                         (name, slug, tagline, tagline_es, description, description_es, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active, plan, category_limit_mode, category_limit, dish_limit_mode, dish_limit, plan_starts_on, plan_ends_on)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                         (name, slug, tagline, tagline_es, description, description_es, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active, plan, category_limit_mode, category_limit, dish_limit_mode, dish_limit, plan_starts_on, plan_ends_on, updated_by)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                     );
                     $stmt->execute($values);
                     $savedId = (int) $pdo->lastInsertId();
@@ -270,15 +271,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($restaurant && !empty($restaurant['logo_path'])) {
                         delete_upload((string) $restaurant['logo_path']);
                     }
-                    db()->prepare('UPDATE restaurants SET logo_path = ? WHERE id = ?')->execute([$uploaded, $savedId]);
+                    db()->prepare('UPDATE restaurants SET logo_path = ?, updated_by = ? WHERE id = ?')->execute([$uploaded, actor_id(), $savedId]);
                 } elseif ($restaurant && post_bool('remove_logo')) {
                     delete_upload((string) ($restaurant['logo_path'] ?? ''));
-                    db()->prepare('UPDATE restaurants SET logo_path = NULL WHERE id = ?')->execute([$savedId]);
+                    db()->prepare('UPDATE restaurants SET logo_path = NULL, updated_by = ? WHERE id = ?')->execute([actor_id(), $savedId]);
                 }
             } catch (RuntimeException $e) {
                 flash('error', $e->getMessage());
             }
 
+            record_config_change($savedId, 'restaurant', $restaurant ? 'updated' : 'created', $form['name']);
             flash('success', $restaurant ? 'Restaurant saved.' : 'Restaurant created.');
             redirect(url('/system/restaurant.php?id=' . $savedId));
         }

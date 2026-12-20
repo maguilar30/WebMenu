@@ -92,9 +92,19 @@ p { margin: 0; }
   align-items: center;
   gap: 0.75rem;
 }
+.public-nav a,
+.public-nav .linkish {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
 .public-nav a.is-active { font-weight: 600; }
 .public-nav form { margin: 0; }
-.lang-switch { display: inline-flex; align-items: center; }
+.lang-switch { display: inline-flex; align-items: center; gap: 0.4rem; }
+.public-nav .nav-icon,
+.topbar .nav-icon,
+.lang-switch .nav-icon { width: 1.05rem; height: 1.05rem; }
+.btn:has(.nav-icon) { gap: 0.4rem; }
 .lang-switch select {
   font: inherit;
   font-size: 0.92rem;
@@ -186,11 +196,23 @@ p { margin: 0; }
   background: rgba(255, 253, 249, 0.7);
 }
 .topbar-title { margin-right: auto; min-width: 0; font-weight: 600; line-height: 1.25; }
-.topbar-user { color: var(--muted); font-size: 0.92rem; }
-.public-nav .topbar-user { margin: 0; }
+a.topbar-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+a.topbar-user:hover,
+a.topbar-user.is-active { color: var(--ink); }
+a.topbar-user.is-active { font-weight: 600; }
 .topbar form { margin: 0; }
 .nav-toggle {
   display: none;
+  align-items: center;
+  gap: 0.4rem;
   border: 1px solid var(--line);
   background: var(--card);
   border-radius: 999px;
@@ -199,7 +221,7 @@ p { margin: 0; }
   cursor: pointer;
 }
 
-.content { padding: 2rem 0 4rem; }
+.content { min-width: 0; padding: 2rem 0 4rem; }
 .content-narrow { width: min(32rem, calc(100% - 2rem)); }
 .menu-content { padding: 1.5rem 0 3rem; }
 
@@ -300,7 +322,7 @@ p { margin: 0; }
 }
 .restaurant-card:hover { border-color: #d8c3ae; }
 .card-accent { height: 8px; background: var(--card-brand, var(--accent)); }
-.restaurant-card-body, .card, .auth-card { padding: 1.1rem 1.15rem 1.2rem; }
+.restaurant-card-body, .card, .auth-card { min-width: 0; padding: 1.1rem 1.15rem 1.2rem; }
 .restaurant-card h2 { font-size: 1.45rem; }
 .meta { color: var(--muted); font-size: 0.92rem; margin-top: 0.35rem; }
 
@@ -330,8 +352,33 @@ p { margin: 0; }
 .plan-facts dt { color: var(--muted); font-size: 0.92rem; }
 .plan-facts dd { margin: 0.15rem 0 0; font-family: var(--serif); font-size: 1.35rem; }
 .plan-summary .help { margin: 0.85rem 0 0; }
+.page-head + .card { margin-bottom: 1rem; }
+.account-restaurants { list-style: none; margin: 0; padding: 0; }
+.account-restaurants li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.account-restaurants form { margin: 0; }
+.customer-restaurants { border: 0; margin: 0; padding: 0; }
+.customer-restaurants legend { font-weight: 600; margin-bottom: 0.35rem; }
+.customer-restaurants .checkline + .checkline { margin-top: 0.4rem; }
+.account-restaurants li + li { margin-top: 0.35rem; }
+.log-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0.9rem 0 1rem;
+}
+.log-filters label { display: block; margin-bottom: 0.3rem; font-size: 0.92rem; }
+.log-filters input,
+.log-filters select { width: 100%; }
 
 .alert {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   border-radius: 12px;
   padding: 0.75rem 0.9rem;
   margin-bottom: 1rem;
@@ -339,6 +386,15 @@ p { margin: 0; }
 .alert-success { background: var(--ok-bg); color: #1d4d31; }
 .alert-error { background: #fdecec; color: #7a2424; }
 .alert-info { background: #f3ecdf; color: #5c4633; }
+.mail-frame {
+  display: block;
+  width: 100%;
+  height: 640px;
+  margin-top: 0.8rem;
+  border: 0;
+  border-radius: 12px;
+  background: #f3eee6;
+}
 .preview-banner {
   background: #3d2a16;
   color: #f6f1ea;
@@ -565,6 +621,7 @@ legend { font-family: var(--serif); padding: 0 0.3rem; }
 .price { font-weight: 600; white-space: nowrap; }
 .dish-desc { margin-top: 0.35rem; }
 .menu-updated { color: var(--muted); margin-top: 2rem; font-size: 0.9rem; }
+.menu-join { margin: 0.9rem 0 0; }
 .menu-review-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin: 0.85rem 0 0; }
 .menu-review-link { font-weight: 600; text-underline-offset: 0.18em; }
 .review-summary { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: baseline; font-weight: 600; }

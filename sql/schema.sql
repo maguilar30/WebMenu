@@ -12,8 +12,10 @@ DROP TABLE IF EXISTS dish_reviews;
 DROP TABLE IF EXISTS reviews;
 DROP TABLE IF EXISTS login_attempts;
 DROP TABLE IF EXISTS password_resets;
+DROP TABLE IF EXISTS change_log;
 DROP TABLE IF EXISTS dishes;
 DROP TABLE IF EXISTS categories;
+DROP TABLE IF EXISTS restaurant_customers;
 DROP TABLE IF EXISTS users;
 DROP TABLE IF EXISTS restaurants;
 
@@ -66,6 +68,20 @@ CREATE TABLE users (
     OR (role = 'restaurant_admin' AND restaurant_id IS NOT NULL)
     OR (role = 'user' AND restaurant_id IS NULL)
   )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE restaurants
+  ADD COLUMN updated_by INT UNSIGNED NULL AFTER updated_at,
+  ADD CONSTRAINT fk_restaurants_updated_by FOREIGN KEY (updated_by) REFERENCES users (id) ON DELETE SET NULL;
+
+CREATE TABLE restaurant_customers (
+  restaurant_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (restaurant_id, user_id),
+  KEY idx_restaurant_customers_user (user_id),
+  CONSTRAINT fk_restaurant_customers_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
+  CONSTRAINT fk_restaurant_customers_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE reviews (
@@ -130,8 +146,10 @@ CREATE TABLE categories (
   is_active TINYINT(1) NOT NULL DEFAULT 1,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  updated_by INT UNSIGNED NULL,
   KEY idx_categories_restaurant (restaurant_id, sort_order),
-  CONSTRAINT fk_categories_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE
+  CONSTRAINT fk_categories_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
+  CONSTRAINT fk_categories_updated_by FOREIGN KEY (updated_by) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE dishes (
@@ -148,10 +166,27 @@ CREATE TABLE dishes (
   sort_order INT NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  updated_by INT UNSIGNED NULL,
   KEY idx_dishes_restaurant (restaurant_id, category_id, sort_order),
   CONSTRAINT fk_dishes_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
   CONSTRAINT fk_dishes_category FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE,
+  CONSTRAINT fk_dishes_updated_by FOREIGN KEY (updated_by) REFERENCES users (id) ON DELETE SET NULL,
   CONSTRAINT chk_dish_price CHECK (price >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE change_log (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  restaurant_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NULL,
+  user_name VARCHAR(120) NOT NULL,
+  area ENUM('restaurant', 'branding', 'category', 'dish') NOT NULL,
+  action ENUM('created', 'updated', 'deleted', 'toggled', 'moved') NOT NULL,
+  subject VARCHAR(160) NOT NULL,
+  change_text VARCHAR(500) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_change_log_restaurant (restaurant_id, id),
+  CONSTRAINT fk_change_log_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
+  CONSTRAINT fk_change_log_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE dish_reviews (

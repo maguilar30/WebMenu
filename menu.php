@@ -16,6 +16,20 @@ $body = '';
 $anonymous = false;
 $errors = [];
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('action') === 'join') {
+    verify_csrf();
+    if ($user && ($user['role'] ?? '') === 'user') {
+        $restaurantId = (int) $restaurant['id'];
+        if (customer_belongs_to_restaurant((int) $user['id'], $restaurantId)) {
+            flash('success', 'You are already registered with ' . $restaurant['name'] . '.', 'flash.alreadyRestaurant', ['name' => (string) $restaurant['name']]);
+        } else {
+            attach_restaurant_customer((int) $user['id'], $restaurantId);
+            flash('success', 'You are registered with ' . $restaurant['name'] . '.', 'flash.joinedRestaurant', ['name' => (string) $restaurant['name']]);
+        }
+    }
+    redirect(url(menu_path((string) $restaurant['slug'])));
+}
+
 if ($canWrite && $_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $dishId = (int) post('dish_id');

@@ -22,6 +22,12 @@ if ($id > 0) {
 $restaurantRows = db()->query('SELECT id, name FROM restaurants ORDER BY name')->fetchAll();
 $errors = [];
 $passwordErrors = [];
+$customerRestaurantIds = [];
+if ($target && (string) $target['role'] === 'user') {
+    foreach (customer_restaurants((int) $target['id']) as $membership) {
+        $customerRestaurantIds[] = (int) $membership['id'];
+    }
+}
 $form = [
     'name' => (string) ($target['name'] ?? ''),
     'email' => (string) ($target['email'] ?? ''),
@@ -70,6 +76,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $form['restaurant_id'] = (string) (int) post('restaurant_id');
         $form['is_active'] = post_bool('is_active');
         $password = (string) ($_POST['password'] ?? '');
+        $postedRestaurants = $_POST['customer_restaurants'] ?? [];
+        $customerRestaurantIds = [];
+        if (is_array($postedRestaurants)) {
+            foreach ($postedRestaurants as $postedId) {
+                $customerRestaurantIds[] = (int) $postedId;
+            }
+        }
 
         if ($form['name'] === '' || strlen($form['name']) > 120) {
             $errors['name'] = 'Enter a name (120 characters or fewer).';
@@ -105,19 +118,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$errors) {
             $active = $form['is_active'] ? 1 : 0;
             if ($target) {
+                $savedId = (int) $target['id'];
                 $stmt = db()->prepare(
                     'UPDATE users SET name = ?, email = ?, role = ?, restaurant_id = ?, is_active = ? WHERE id = ?'
                 );
-                $stmt->execute([$form['name'], $form['email'], $form['role'], $restaurantId, $active, (int) $target['id']]);
+                $stmt->execute([$form['name'], $form['email'], $form['role'], $restaurantId, $active, $savedId]);
                 flash('success', 'User saved.');
-                redirect(url('/system/user.php?id=' . (int) $target['id']));
+            } else {
+                $stmt = db()->prepare(
+                    'INSERT INTO users (restaurant_id, role, name, email, password_hash, is_active) VALUES (?, ?, ?, ?, ?, ?)'
+                );
+                $stmt->execute([$restaurantId, $form['role'], $form['name'], $form['email'], password_hash($password, PASSWORD_DEFAULT), $active]);
+                $savedId = (int) db()->lastInsertId();
+                flash('success', 'User created.');
             }
-            $stmt = db()->prepare(
-                'INSERT INTO users (restaurant_id, role, name, email, password_hash, is_active) VALUES (?, ?, ?, ?, ?, ?)'
-            );
-            $stmt->execute([$restaurantId, $form['role'], $form['name'], $form['email'], password_hash($password, PASSWORD_DEFAULT), $active]);
-            flash('success', 'User created.');
-            redirect(url('/system/user.php?id=' . (int) db()->lastInsertId()));
+            if ($form['role'] === 'user') {
+                replace_customer_restaurants($savedId, $customerRestaurantIds);
+            } else {
+                clear_customer_restaurants($savedId);
+            }
+            redirect(url('/system/user.php?id=' . $savedId));
         }
     }
 }
@@ -148,14 +168,14 @@ render_header($target ? 'Edit user' : 'Add user', ['active' => 'users', 'i18n' =
     </div>
     <div>
       <label for="role" data-i18n="users.role">Role</label>
-      <select id="role" name="role"<?= invalid_attr($errors, 'role') ?>>
+      <select id="role" name="role" data-user-role<?= invalid_attr($errors, 'role') ?>>
         <?php foreach (['system_admin' => 'System admin', 'restaurant_admin' => 'Restaurant admin', 'user' => 'Registered user'] as $value => $label): ?>
           <option value="<?= h($value) ?>" data-i18n="<?= h(role_key($value)) ?>"<?= selected($form['role'] === $value) ?>><?= h($label) ?></option>
         <?php endforeach; ?>
       </select>
       <?= field_error($errors, 'role') ?>
     </div>
-    <div>
+    <div data-role-admin<?= $form['role'] === 'restaurant_admin' ? '' : ' hidden' ?>>
       <label for="restaurant_id" data-i18n="user.restaurant">Restaurant</label>
       <select id="restaurant_id" name="restaurant_id"<?= invalid_attr($errors, 'restaurant_id') ?>>
         <option value="0" data-i18n="user.none">None</option>
@@ -163,8 +183,20 @@ render_header($target ? 'Edit user' : 'Add user', ['active' => 'users', 'i18n' =
           <option value="<?= (int) $row['id'] ?>"<?= selected((string) $row['id'] === (string) $form['restaurant_id']) ?>><?= h((string) $row['name']) ?></option>
         <?php endforeach; ?>
       </select>
-      <p class="help" data-i18n="user.restaurantHelp">Required for a restaurant admin. Ignored for the other roles.</p>
+      <p class="help" data-i18n="user.restaurantHelp">Required for a restaurant admin.</p>
       <?= field_error($errors, 'restaurant_id') ?>
+    </div>
+    <div class="wide" data-role-customer<?= $form['role'] === 'user' ? '' : ' hidden' ?>>
+      <fieldset class="customer-restaurants">
+        <legend data-i18n="user.customerRestaurants">Restaurants</legend>
+        <p class="help" data-i18n="user.customerRestaurantsHelp">Check every restaurant this customer belongs to. Leave them unchecked to register the customer with none.</p>
+        <?php foreach ($restaurantRows as $row): ?>
+          <label class="checkline" for="customer-restaurant-<?= (int) $row['id'] ?>">
+            <input id="customer-restaurant-<?= (int) $row['id'] ?>" name="customer_restaurants[]" type="checkbox" value="<?= (int) $row['id'] ?>"<?= checked(in_array((int) $row['id'], $customerRestaurantIds, true)) ?>>
+            <span><?= h((string) $row['name']) ?></span>
+          </label>
+        <?php endforeach; ?>
+      </fieldset>
     </div>
     <?php if (!$target): ?>
       <div>

@@ -109,7 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = db()->prepare(
             'UPDATE restaurants
              SET name = ?, slug = ?, tagline = ?, tagline_es = ?, description = ?, description_es = ?, phone = ?, public_email = ?, address = ?, website = ?,
-                 currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, logo_path = ?
+                 currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, logo_path = ?, updated_by = ?
              WHERE id = ?'
         );
         $stmt->execute([
@@ -128,8 +128,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $form['show_unavailable'] ? 1 : 0,
             $form['is_published'] ? 1 : 0,
             $logo,
+            actor_id(),
             $restaurantId,
         ]);
+        record_config_change($restaurantId, 'branding', 'updated', $form['name']);
         current_user(true);
         flash('success', $slugChanged
             ? 'Branding saved. The public link changed, so print a new QR code.'
@@ -143,6 +145,7 @@ render_header('Branding', ['active' => 'branding', 'i18n' => 'nav.branding']);
 <div class="page-head">
   <h1 data-i18n="nav.branding">Branding</h1>
   <p data-i18n="brand.lead">Guests see the tagline and description for the language they choose. The name, link, and QR code stay the same.</p>
+  <?= editor_note($restaurant) ?>
 </div>
 
 <form method="post" enctype="multipart/form-data" class="card stack">

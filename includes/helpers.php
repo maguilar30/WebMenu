@@ -359,6 +359,9 @@ function i18n(string $key, array $opts = []): string
     if (isset($opts['date'])) {
         $html .= ' data-i18n-date="' . h((string) $opts['date']) . '"';
     }
+    if (isset($opts['datetime'])) {
+        $html .= ' data-i18n-datetime="' . h((string) $opts['datetime']) . '"';
+    }
     if (!empty($opts['vars']) && is_array($opts['vars'])) {
         $json = json_encode($opts['vars'], JSON_UNESCAPED_UNICODE);
         $html .= ' data-i18n-vars="' . h($json === false ? '{}' : $json) . '"';
@@ -389,6 +392,7 @@ function i18n_confirm(string $key): string
 function lang_switch_html(): string
 {
     return '<div class="lang-switch"><label class="sr-only" for="lang" data-i18n="lang.label">Language</label>'
+        . sidebar_icon('language')
         . '<select id="lang" data-lang>'
         . '<option value="es" selected>Español</option>'
         . '<option value="en">English</option>'
@@ -447,6 +451,7 @@ function i18n_message_key(string $message): ?string
         'Enter a name (120 characters or fewer).' => 'err.userName',
         'Choose a role.' => 'err.role',
         'Choose the restaurant this admin will manage.' => 'err.restaurantChoice',
+        'Choose an available restaurant.' => 'err.restaurantJoin',
         'Keep at least one active system admin.' => 'err.keepAdmin',
         'Enter a title (160 characters or fewer).' => 'err.adTitle',
         'Add an image.' => 'err.adImage',
@@ -460,6 +465,7 @@ function i18n_message_key(string $message): ?string
         'Account details saved.' => 'flash.savedAccount',
         'Password updated.' => 'flash.passwordUpdated',
         'Your account is ready. You can browse every published menu.' => 'flash.registered',
+        'Your account is ready, but the welcome email could not be sent.' => 'flash.welcomeMailFailed',
         'The reset email could not be sent. Use a mailbox on this domain as the From address, or ask a system admin to set the password.' => 'flash.resetMailFailed',
         'If an account uses that email, a reset link is ready and expires in one hour.' => 'flash.resetLocal',
         'If an account uses that email, we sent a reset link. It expires in one hour.' => 'flash.resetSent',

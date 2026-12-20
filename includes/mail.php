@@ -6,55 +6,286 @@ declare(strict_types=1);
  * must be a mailbox created in cPanel, and the envelope sender (-f) must
  * match it or the message is dropped.
  *
- * @return array{to: string, subject: string, body: string, headers: string, envelope: string}|null
+ * @return array{email: string, name: string}|null
  */
-function build_password_reset_mail(string $to, string $link): ?array
+function mail_sender(): ?array
 {
     $mail = config('mail');
     $fromEmail = is_array($mail) ? normalize_email((string) ($mail['from_email'] ?? '')) : '';
     $fromName = is_array($mail) ? trim((string) ($mail['from_name'] ?? '')) : '';
     if ($fromName === '') {
-        $fromName = (string) config('name', 'WebMenu');
+        $fromName = site_brand_name();
     }
-    if (validate_email($fromEmail) !== null || validate_email($to) !== null) {
+    $fromName = trim(preg_replace('/[\r\n\x00]+/', ' ', $fromName) ?? '');
+    if ($fromName === '' || validate_email($fromEmail) !== null || preg_match('/[\r\n]/', $fromEmail) === 1) {
         return null;
     }
-    if (preg_match('/[\r\n]/', $fromEmail . $fromName . $to . $link) === 1) {
+    return ['email' => $fromEmail, 'name' => $fromName];
+}
+
+/**
+ * @param array{email: string, name: string} $sender
+ * @return array{to: string, subject: string, plain_subject: string, body: string, html: string, headers: string, envelope: string}
+ */
+function mail_message(array $sender, string $to, string $subject, string $body, string $html = ''): array
+{
+    $safeName = addcslashes($sender['name'], '"\\');
+    $headers = [
+        'Date: ' . date(DATE_RFC2822),
+        'From: "' . $safeName . '" <' . $sender['email'] . '>',
+        'Reply-To: ' . $sender['email'],
+        'MIME-Version: 1.0',
+    ];
+    if ($html === '') {
+        $headers[] = 'Content-Type: text/plain; charset=UTF-8';
+        $headers[] = 'Content-Transfer-Encoding: 8bit';
+        $payload = $body;
+    } else {
+        $boundary = 'wm_' . bin2hex(random_bytes(8));
+        $headers[] = 'Content-Type: multipart/alternative; boundary="' . $boundary . '"';
+        $payload = "--{$boundary}\r\n"
+            . "Content-Type: text/plain; charset=UTF-8\r\n"
+            . "Content-Transfer-Encoding: 8bit\r\n\r\n"
+            . $body . "\r\n"
+            . "--{$boundary}\r\n"
+            . "Content-Type: text/html; charset=UTF-8\r\n"
+            . "Content-Transfer-Encoding: 8bit\r\n\r\n"
+            . $html . "\r\n"
+            . "--{$boundary}--\r\n";
+    }
+
+    return [
+        'to' => $to,
+        'subject' => '=?UTF-8?B?' . base64_encode($subject) . '?=',
+        'plain_subject' => $subject,
+        'body' => $payload,
+        'html' => $html,
+        'headers' => implode("\r\n", $headers),
+        'envelope' => '-f ' . $sender['email'],
+    ];
+}
+
+function mail_public_url(string $relativeUrl): string
+{
+    if ($relativeUrl === '' || preg_match('/[\r\n]/', $relativeUrl) === 1) {
+        return '';
+    }
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? 'localhost');
+    if (preg_match('/[\r\n]/', $host) === 1) {
+        return '';
+    }
+    $scheme = request_is_https() ? 'https' : 'http';
+    return $scheme . '://' . $host . $relativeUrl;
+}
+
+/**
+ * @return array{to: string, subject: string, plain_subject: string, body: string, headers: string, envelope: string}|null
+ */
+function reset_mail_html(string $app, string $link, string $logoUrl): string
+{
+    $appHtml = h($app);
+    $linkHtml = h($link);
+    $logo = '';
+    if ($logoUrl !== '') {
+        $logo = '<img src="' . h($logoUrl) . '" alt="' . $appHtml . '" width="40" height="40" style="display:block;width:40px;height:40px;border:0;border-radius:8px;background:#ffffff;">';
+    }
+    $button = '<a href="' . $linkHtml . '" style="display:inline-block;background:#c6532a;color:#ffffff;font-family:Segoe UI,Arial,sans-serif;font-size:16px;font-weight:600;line-height:1;text-decoration:none;padding:14px 22px;border-radius:999px;">Restablecer contraseña</a>';
+
+    return '<!DOCTYPE html><html lang="es"><body style="margin:0;padding:0;background:#f3eee6;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3eee6;margin:0;padding:0;">'
+        . '<tr><td align="center" style="padding:32px 16px;">'
+        . '<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;background:#fffdf9;border:1px solid #e4d9cb;border-radius:16px;overflow:hidden;">'
+        . '<tr><td style="padding:20px 28px;background:#fffdf9;border-bottom:1px solid #e4d9cb;">'
+        . '<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+        . ($logo !== '' ? '<td style="padding-right:12px;vertical-align:middle;">' . $logo . '</td>' : '')
+        . '<td style="vertical-align:middle;font-family:Georgia,Palatino,serif;font-size:22px;line-height:1.2;color:#221c16;">' . $appHtml . '</td>'
+        . '</tr></table></td></tr>'
+        . '<tr><td style="height:4px;background:#c6532a;font-size:0;line-height:0;">&nbsp;</td></tr>'
+        . '<tr><td style="padding:28px 28px 8px;font-family:Segoe UI,Arial,sans-serif;color:#221c16;font-size:16px;line-height:1.55;">'
+        . '<h1 style="margin:0 0 12px;font-family:Georgia,Palatino,serif;font-size:28px;line-height:1.2;font-weight:560;color:#221c16;">Restablecer contraseña</h1>'
+        . '<p style="margin:0 0 18px;">Recibimos una solicitud para restablecer la contraseña de esta cuenta en ' . $appHtml . '. El enlace caduca en una hora.</p>'
+        . $button
+        . '<p style="margin:18px 0 0;font-size:13px;line-height:1.45;color:#6d6258;">Si el botón no abre, copia este enlace:<br><a href="' . $linkHtml . '" style="color:#9a3e1c;word-break:break-all;">' . $linkHtml . '</a></p>'
+        . '</td></tr>'
+        . '<tr><td style="padding:22px 28px 28px;font-family:Segoe UI,Arial,sans-serif;color:#6d6258;font-size:15px;line-height:1.55;">'
+        . '<p style="margin:0 0 8px;color:#221c16;"><strong>Reset your password</strong></p>'
+        . '<p style="margin:0;">A password reset was requested for this ' . $appHtml . ' account. The link expires in one hour. If you did not ask for this, ignore this email and your password will stay the same.</p>'
+        . '</td></tr>'
+        . '<tr><td style="padding:16px 28px;background:#f3eee6;font-family:Segoe UI,Arial,sans-serif;font-size:13px;line-height:1.4;color:#6d6258;">' . $appHtml . '</td></tr>'
+        . '</table></td></tr></table></body></html>';
+}
+
+function build_password_reset_mail(string $to, string $link): ?array
+{
+    $sender = mail_sender();
+    if (config('env') === 'local' && $sender === null) {
+        $sender = ['email' => 'local@localhost', 'name' => site_brand_name()];
+    }
+    if ($sender === null || validate_email($to) !== null) {
+        return null;
+    }
+    if (preg_match('/[\r\n]/', $to . $link) === 1) {
         return null;
     }
     if (!str_starts_with($link, 'https://') && !str_starts_with($link, 'http://')) {
         return null;
     }
 
-    $app = (string) config('name', 'WebMenu');
-    $subject = 'Reset your ' . $app . ' password';
-    $body = $app . " password reset\r\n\r\n"
+    $app = site_brand_name();
+    $subject = 'Restablece tu contraseña de ' . $app;
+    $body = "Restablece tu contraseña de " . $app . ".\r\n\r\n"
+        . "Recibimos una solicitud para restablecer la contraseña de esta cuenta. Abre el enlace dentro de una hora:\r\n\r\n"
+        . $link . "\r\n\r\n"
+        . "Si no lo pediste, ignora este mensaje. La contraseña seguirá igual.\r\n\r\n"
+        . "---\r\n\r\n"
+        . "Reset your " . $app . " password.\r\n\r\n"
         . "A password reset was requested for this address. Open the link below within one hour:\r\n\r\n"
         . $link . "\r\n\r\n"
         . "If you did not ask for this, ignore this email. Your password will stay the same.\r\n";
-    $safeName = addcslashes($fromName, '"\\');
-    $headers = implode("\r\n", [
-        'Date: ' . date(DATE_RFC2822),
-        'From: "' . $safeName . '" <' . $fromEmail . '>',
-        'Reply-To: ' . $fromEmail,
-        'MIME-Version: 1.0',
-        'Content-Type: text/plain; charset=UTF-8',
-        'Content-Transfer-Encoding: 8bit',
-    ]);
+    $logoPath = site_setting('logo_path');
+    $logoUrl = is_string($logoPath) && $logoPath !== '' ? mail_public_url(upload_url($logoPath)) : '';
 
-    return [
-        'to' => $to,
-        'subject' => '=?UTF-8?B?' . base64_encode($subject) . '?=',
-        'body' => $body,
-        'headers' => $headers,
-        'envelope' => '-f ' . $fromEmail,
-    ];
+    return mail_message($sender, $to, $subject, $body, reset_mail_html($app, $link, $logoUrl));
+}
+
+function welcome_restaurant_html(string $restaurantName, string $restaurantLogoUrl): string
+{
+    if ($restaurantName === '') {
+        return '';
+    }
+    $nameHtml = h($restaurantName);
+    if ($restaurantLogoUrl !== '') {
+        $mark = '<img src="' . h($restaurantLogoUrl) . '" alt="" width="56" height="56" style="display:block;width:56px;height:56px;border:0;border-radius:12px;object-fit:cover;background:#ffffff;">';
+    } else {
+        $mark = '<div style="width:56px;height:56px;border-radius:12px;background:#241c17;color:#f6f1ea;font-family:Georgia,Palatino,serif;font-size:24px;line-height:56px;text-align:center;">' . h(initial($restaurantName)) . '</div>';
+    }
+    return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#f3eee6;border-radius:12px;">'
+        . '<tr>'
+        . '<td style="padding:12px 0 12px 12px;vertical-align:middle;">' . $mark . '</td>'
+        . '<td style="padding:12px 16px;vertical-align:middle;font-family:Segoe UI,Arial,sans-serif;">'
+        . '<div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#9a3e1c;font-weight:600;">Quedaste registrado en</div>'
+        . '<div style="margin-top:2px;font-family:Georgia,Palatino,serif;font-size:20px;line-height:1.25;color:#221c16;">' . $nameHtml . '</div>'
+        . '</td></tr></table>';
+}
+
+function welcome_mail_html(string $app, string $name, string $to, string $link, string $logoUrl, string $restaurantName = '', string $restaurantLogoUrl = ''): string
+{
+    $appHtml = h($app);
+    $nameHtml = h($name);
+    $toHtml = h($to);
+    $linkHtml = h($link);
+    $logo = '';
+    if ($logoUrl !== '') {
+        $logo = '<img src="' . h($logoUrl) . '" alt="' . $appHtml . '" width="40" height="40" style="display:block;width:40px;height:40px;border:0;border-radius:8px;background:#ffffff;">';
+    }
+    $button = '<a href="' . $linkHtml . '" style="display:inline-block;background:#c6532a;color:#ffffff;font-family:Segoe UI,Arial,sans-serif;font-size:16px;font-weight:600;line-height:1;text-decoration:none;padding:14px 22px;border-radius:999px;">Iniciar sesión</a>';
+    $restaurant = welcome_restaurant_html($restaurantName, $restaurantLogoUrl);
+
+    return '<!DOCTYPE html><html lang="es"><body style="margin:0;padding:0;background:#f3eee6;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3eee6;margin:0;padding:0;">'
+        . '<tr><td align="center" style="padding:32px 16px;">'
+        . '<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;background:#fffdf9;border:1px solid #e4d9cb;border-radius:16px;overflow:hidden;">'
+        . '<tr><td style="padding:20px 28px;background:#fffdf9;border-bottom:1px solid #e4d9cb;">'
+        . '<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+        . ($logo !== '' ? '<td style="padding-right:12px;vertical-align:middle;">' . $logo . '</td>' : '')
+        . '<td style="vertical-align:middle;font-family:Georgia,Palatino,serif;font-size:22px;line-height:1.2;color:#221c16;">' . $appHtml . '</td>'
+        . '</tr></table></td></tr>'
+        . '<tr><td style="height:4px;background:#c6532a;font-size:0;line-height:0;">&nbsp;</td></tr>'
+        . '<tr><td style="padding:28px 28px 8px;font-family:Segoe UI,Arial,sans-serif;color:#221c16;font-size:16px;line-height:1.55;">'
+        . '<h1 style="margin:0 0 12px;font-family:Georgia,Palatino,serif;font-size:28px;line-height:1.2;font-weight:560;color:#221c16;">Bienvenido, ' . $nameHtml . '</h1>'
+        . '<p style="margin:0 0 14px;">Tu cuenta en ' . $appHtml . ' está lista. Entra con <strong>' . $toHtml . '</strong>.</p>'
+        . $restaurant
+        . '<p style="margin:0 0 22px;">Los menús siguen abiertos sin una cuenta. Este mensaje confirma la cuenta que acabas de crear.</p>'
+        . $button
+        . '</td></tr>'
+        . '<tr><td style="padding:22px 28px 28px;font-family:Segoe UI,Arial,sans-serif;color:#6d6258;font-size:15px;line-height:1.55;">'
+        . '<p style="margin:0 0 8px;color:#221c16;"><strong>Welcome, ' . $nameHtml . '</strong></p>'
+        . '<p style="margin:0;">Your ' . $appHtml . ' account is ready. Sign in with ' . $toHtml . '. Menus stay open without an account.'
+        . ($restaurantName !== '' ? ' You are registered with <strong>' . h($restaurantName) . '</strong>.' : '')
+        . '</p>'
+        . '</td></tr>'
+        . '<tr><td style="padding:16px 28px;background:#f3eee6;font-family:Segoe UI,Arial,sans-serif;font-size:13px;line-height:1.4;color:#6d6258;">' . $appHtml . '</td></tr>'
+        . '</table></td></tr></table></body></html>';
+}
+
+/**
+ * @return array{to: string, subject: string, plain_subject: string, body: string, html: string, headers: string, envelope: string}|null
+ */
+function restaurant_mail_logo_url(string $restaurantName, string $logoPath): string
+{
+    if ($restaurantName === '') {
+        return '';
+    }
+    $logoPath = ltrim(str_replace('\\', '/', trim($logoPath)), '/');
+    if ($logoPath === '' || preg_match('/[\r\n]/', $logoPath) === 1 || str_contains($logoPath, '..')) {
+        return '';
+    }
+    if (!is_file(APP_ROOT . '/uploads/' . $logoPath)) {
+        return '';
+    }
+    return mail_public_url(upload_url($logoPath));
+}
+
+function build_welcome_mail(string $to, string $name, string $restaurantName = '', string $restaurantLogoPath = ''): ?array
+{
+    $sender = mail_sender();
+    if (config('env') === 'local' && $sender === null) {
+        $sender = ['email' => 'local@localhost', 'name' => site_brand_name()];
+    }
+    $to = normalize_email($to);
+    $name = trim(preg_replace('/[\r\n\x00]+/', ' ', $name) ?? '');
+    if ($sender === null || $name === '' || validate_email($to) !== null || preg_match('/[\r\n]/', $to) === 1) {
+        return null;
+    }
+
+    $app = site_brand_name();
+    $link = absolute_url('/login.php');
+    if (preg_match('/[\r\n]/', $app . $link) === 1 || (!str_starts_with($link, 'https://') && !str_starts_with($link, 'http://'))) {
+        return null;
+    }
+
+    $restaurantName = trim(preg_replace('/[\r\n\x00]+/', ' ', $restaurantName) ?? '');
+    $subject = 'Bienvenido a ' . $app;
+    $body = "Bienvenido a " . $app . ", " . $name . ".\r\n\r\n"
+        . "Tu cuenta está lista. Entra con " . $to . ":\r\n\r\n"
+        . $link . "\r\n\r\n"
+        . ($restaurantName !== '' ? "Quedaste registrado en " . $restaurantName . ".\r\n\r\n" : '')
+        . "Los menús siguen abiertos sin una cuenta. Este mensaje confirma la cuenta que acabas de crear.\r\n\r\n"
+        . "---\r\n\r\n"
+        . "Welcome to " . $app . ", " . $name . ".\r\n\r\n"
+        . "Your account is ready. Sign in with " . $to . ":\r\n\r\n"
+        . $link . "\r\n\r\n"
+        . ($restaurantName !== '' ? "You are registered with " . $restaurantName . ".\r\n\r\n" : '')
+        . "Menus stay open without an account. This message confirms the account you just created.\r\n";
+    $logoPath = site_setting('logo_path');
+    $logoUrl = '';
+    if (is_string($logoPath) && $logoPath !== '') {
+        $logoUrl = mail_public_url(upload_url($logoPath));
+    }
+
+    $restaurantLogoUrl = restaurant_mail_logo_url($restaurantName, $restaurantLogoPath);
+    return mail_message($sender, $to, $subject, $body, welcome_mail_html($app, $name, $to, $link, $logoUrl, $restaurantName, $restaurantLogoUrl));
 }
 
 function send_password_reset_email(string $to, string $link): bool
 {
     $message = build_password_reset_mail($to, $link);
-    if ($message === null) {
+    if ($message === null || $message['envelope'] === '-f local@localhost') {
+        return false;
+    }
+    return @mail(
+        $message['to'],
+        $message['subject'],
+        $message['body'],
+        $message['headers'],
+        $message['envelope']
+    );
+}
+
+function send_welcome_email(string $to, string $name, string $restaurantName = '', string $restaurantLogoPath = ''): bool
+{
+    $message = build_welcome_mail($to, $name, $restaurantName, $restaurantLogoPath);
+    if ($message === null || $message['envelope'] === '-f local@localhost') {
         return false;
     }
     return @mail(

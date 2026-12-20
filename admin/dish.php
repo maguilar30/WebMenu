@@ -113,7 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $stmt = db()->prepare(
                 'UPDATE dishes
-                 SET category_id = ?, name = ?, name_es = ?, description = ?, description_es = ?, price = ?, image_path = ?, is_available = ?, sort_order = ?
+                 SET category_id = ?, name = ?, name_es = ?, description = ?, description_es = ?, price = ?, image_path = ?, is_available = ?, sort_order = ?, updated_by = ?
                  WHERE id = ? AND restaurant_id = ?'
             );
             $stmt->execute([
@@ -126,14 +126,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $imagePath,
                 $available,
                 $sortOrder,
+                actor_id(),
                 (int) $dish['id'],
                 $restaurantId,
             ]);
+            record_config_change($restaurantId, 'dish', 'updated', $form['name']);
             flash('success', 'Dish saved.');
         } else {
             $stmt = db()->prepare(
-                'INSERT INTO dishes (restaurant_id, category_id, name, name_es, description, description_es, price, image_path, is_available, sort_order)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO dishes (restaurant_id, category_id, name, name_es, description, description_es, price, image_path, is_available, sort_order, updated_by)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $stmt->execute([
                 $restaurantId,
@@ -146,7 +148,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $imagePath,
                 $available,
                 next_sort('dishes', $restaurantId, (int) $category['id']),
+                actor_id(),
             ]);
+            record_config_change($restaurantId, 'dish', 'created', $form['name']);
             flash('success', 'Dish added.');
         }
         redirect(url('/admin/dishes.php'));

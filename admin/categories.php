@@ -22,19 +22,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 delete_upload(isset($image['image_path']) ? (string) $image['image_path'] : null);
             }
             db()->prepare('DELETE FROM categories WHERE id = ? AND restaurant_id = ?')->execute([$id, $restaurantId]);
+            record_config_change($restaurantId, 'category', 'deleted', (string) $category['name']);
             flash('success', 'Category deleted.');
         }
         redirect(url('/admin/categories.php'));
     }
 
     if ($action === 'toggle' && $id > 0) {
-        db()->prepare('UPDATE categories SET is_active = IF(is_active = 1, 0, 1) WHERE id = ? AND restaurant_id = ?')
-            ->execute([$id, $restaurantId]);
+        $category = find_category($id, $restaurantId);
+        if ($category) {
+            db()->prepare('UPDATE categories SET is_active = IF(is_active = 1, 0, 1), updated_by = ? WHERE id = ? AND restaurant_id = ?')
+                ->execute([actor_id(), $id, $restaurantId]);
+            record_config_change($restaurantId, 'category', 'toggled', (string) $category['name']);
+        }
         redirect(url('/admin/categories.php'));
     }
 
     if ($action === 'move' && $id > 0) {
-        reorder_sibling('categories', $restaurantId, $id, post('direction') === 'down' ? 'down' : 'up');
+        $category = find_category($id, $restaurantId);
+        if ($category && reorder_sibling('categories', $restaurantId, $id, post('direction') === 'down' ? 'down' : 'up')) {
+            stamp_updated_by('categories', $id);
+            record_config_change($restaurantId, 'category', 'moved', (string) $category['name']);
+        }
         redirect(url('/admin/categories.php'));
     }
 
@@ -69,12 +78,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $descriptionEs = $form['description_es'] !== '' ? $form['description_es'] : null;
             $active = $form['is_active'] ? 1 : 0;
             if ($id > 0) {
-                $stmt = db()->prepare('UPDATE categories SET name = ?, name_es = ?, description = ?, description_es = ?, is_active = ? WHERE id = ? AND restaurant_id = ?');
-                $stmt->execute([$form['name'], $nameEs, $description, $descriptionEs, $active, $id, $restaurantId]);
+                $stmt = db()->prepare('UPDATE categories SET name = ?, name_es = ?, description = ?, description_es = ?, is_active = ?, updated_by = ? WHERE id = ? AND restaurant_id = ?');
+                $stmt->execute([$form['name'], $nameEs, $description, $descriptionEs, $active, actor_id(), $id, $restaurantId]);
+                record_config_change($restaurantId, 'category', 'updated', $form['name']);
                 flash('success', 'Category saved.');
             } else {
-                $stmt = db()->prepare('INSERT INTO categories (restaurant_id, name, name_es, description, description_es, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?, ?)');
-                $stmt->execute([$restaurantId, $form['name'], $nameEs, $description, $descriptionEs, next_sort('categories', $restaurantId), $active]);
+                $stmt = db()->prepare('INSERT INTO categories (restaurant_id, name, name_es, description, description_es, sort_order, is_active, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+                $stmt->execute([$restaurantId, $form['name'], $nameEs, $description, $descriptionEs, next_sort('categories', $restaurantId), $active, actor_id()]);
+                record_config_change($restaurantId, 'category', 'created', $form['name']);
                 flash('success', 'Category added.');
             }
             redirect(url('/admin/categories.php'));
@@ -98,8 +109,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $categoryCapacity = menu_capacity($restaurant, 'categories');
 $list = db()->prepare(
-    'SELECT c.*, (SELECT COUNT(*) FROM dishes d WHERE d.category_id = c.id) AS dish_count
-     FROM categories c WHERE c.restaurant_id = ? ORDER BY c.sort_order, c.id'
+    'SELECT c.*, u.name AS updated_by_name, (SELECT COUNT(*) FROM dishes d WHERE d.category_id = c.id) AS dish_count
+     FROM categories c
+     LEFT JOIN users u ON u.id = c.updated_by
+     WHERE c.restaurant_id = ? ORDER BY c.sort_order, c.id'
 );
 $list->execute([$restaurantId]);
 $categories = $list->fetchAll();
@@ -187,6 +200,7 @@ render_header('Categories', ['active' => 'categories', 'i18n' => 'nav.categories
               <?php if (!empty($category['description']) || !empty($category['description_es'])): ?>
                 <p class="meta"<?= bilingual_attrs(isset($category['description']) ? (string) $category['description'] : null, isset($category['description_es']) ? (string) $category['description_es'] : null, true) ?>><?= h(bilingual_text(isset($category['description']) ? (string) $category['description'] : null, isset($category['description_es']) ? (string) $category['description_es'] : null)) ?></p>
               <?php endif; ?>
+              <?= editor_note_name(isset($category['updated_by_name']) ? (string) $category['updated_by_name'] : '') ?>
             </td>
             <td><?= (int) $category['dish_count'] ?></td>
             <td><?= (int) $category['is_active'] === 1 ? '<span class="badge badge-ok" data-i18n="status.visible">Visible</span>' : '<span class="badge badge-off" data-i18n="status.hidden">Hidden</span>' ?></td>
