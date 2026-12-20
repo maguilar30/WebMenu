@@ -8,10 +8,10 @@ The app is plain PHP 8.2 or newer (including PHP 8.5) and MySQL or MariaDB. It h
 
 | Role | What they can do |
 | --- | --- |
-| Guest | Browse published menus. No account. |
-| Registered user | Same public menus, plus a saved sign-in. |
-| Restaurant admin | One restaurant only: categories, dishes, branding, logo, and that restaurant's QR code. Log out is in the top bar. |
-| System admin | Every restaurant, user accounts, passwords, the homepage advertising carousel, and the site name and logo. Log out is in the top bar. |
+| Guest | Browse published menus. No account. Guests must sign in before they can write a review. |
+| Registered user | Same public menus, plus a saved sign-in. Registered customers are the only people who can write restaurant and dish reviews. |
+| Restaurant admin | One restaurant only: categories, dishes, branding, logo, that restaurant's QR code, and, on Advanced and Premium, the review dashboards. Owners cannot write reviews. Log out is in the top bar. |
+| System admin | Every restaurant, user accounts, passwords, the homepage advertising carousel, the site name and logo, and every restaurant and dish review. System admins cannot write reviews. Log out is in the top bar. |
 
 Restaurant admins cannot open another restaurant's admin pages. System admins are not tied to a restaurant.
 
@@ -24,6 +24,24 @@ Restaurant admins cannot open another restaurant's admin pages. System admins ar
 - Owners and system admins can preview an unpublished menu. Guests cannot.
 - The site name and logo, set by a system admin, sit next to each other in the public header, the admin sidebar, and the menu footer. The browser tab uses `favicon.ico`.
 - On a narrow screen the header stacks: the name stays on the first row, and the links, buttons, and language menu wrap below it so they do not cover each other.
+- Advanced and Premium restaurants show a review count on the menu and a page at `/m/{slug}/reviews` (for example `/m/harbor-and-rye/reviews`). Each dish shows its star average beside the name. The written reviews and the form stay closed until the visitor opens **Reviews** on that dish.
+
+## Reviews
+
+Reviews exist only for restaurants in the Advanced or Premium category. Free and Basic restaurants do not show a review link, a dish average, or a review form.
+
+A registered customer can publish more than one review of a restaurant and of each dish. A review is 1 to 5 stars and an optional comment of up to 1000 characters. It can be published without a name. A published review cannot be edited. Restaurant owners and system admins cannot post reviews. A guest is sent to sign in first and comes back to the review they were writing.
+
+An unavailable dish keeps the reviews it already has, and its average stays next to the name. It does not accept a new review. A dish hidden from the menu is not listed.
+
+The public page and the restaurant owner's dashboards hide the name when the customer chose to publish without one. The system administrator always sees the customer's name and email, plus whether the review was anonymous.
+
+Both owner dashboards filter as soon as a dropdown changes, and the average and count follow the filter:
+
+- Restaurant reviews: stars, user, and order (newest, oldest, most stars, fewest stars). Choosing a named customer leaves that customer's anonymous reviews out.
+- Dish reviews: the same filters, plus the dish. Reviews of unavailable dishes stay in the list and are marked unavailable.
+
+The system administrator has the same filters, plus the restaurant, and choosing a customer includes that customer's anonymous reviews.
 
 ## Language
 
@@ -41,13 +59,17 @@ Restaurant admin:
 - Branding: name, English and Spanish tagline and description, logo, colors, phone, address, website, email, currency symbol, publish flag
 - A QR code for that restaurant's public link
 - Their own account password
+- On Advanced and Premium: dashboards for restaurant reviews and dish reviews
+
+The admin sidebar shows an icon beside each item and lists the items A–Z in the language currently selected. **View menu** opens that restaurant's public menu in a new tab. A system admin sees **Public directory** in the same list.
 
 System admin:
 
-- Create and edit restaurants, including which account owns each one, both branding languages, and a category: Free, Basic, Advanced, or Premium. Existing restaurants are Free. Every category can use the current features; the category is stored for later limits.
+- Create and edit restaurants, including which account owns each one, both branding languages, and a category: Free, Basic, Advanced, or Premium. Existing restaurants are Free. Reviews are the only feature limited by category, and only Advanced and Premium can use them.
 - The site logo and the name shown next to it. Leave the name blank to keep WebMenu. The name can be up to 40 characters.
 - Create users and set or reset any password
 - Homepage ads: image, title, description, optional price, show or hide, order, edit, and delete
+- Dashboards for every restaurant review and every dish review. The customer stays visible when a review was published without a name.
 
 Photos are JPG, PNG, WEBP, or GIF, up to 5 MB and 8000 pixels on a side. The app asks PHP to allow uploads up to 8 MB (`upload_max_filesize`) and forms up to 16 MB (`post_max_size`).
 
@@ -128,10 +150,10 @@ Changed files can be uploaded from this computer with `deploy/upload-webhostingp
 
 | Path | Purpose |
 | --- | --- |
-| `index.php`, `menu.php` | Public directory and a restaurant menu |
+| `index.php`, `menu.php`, `reviews.php` | Public directory, a restaurant menu, and that restaurant's reviews |
 | `login.php`, `register.php`, `account.php`, `forgot-password.php`, `reset-password.php` | Accounts |
-| `admin/` | Restaurant admin |
-| `system/` | System admin, including ads |
+| `admin/` | Restaurant admin, including the review dashboards |
+| `system/` | System admin, including ads and the review dashboards |
 | `includes/` | Database, auth, uploads, and page layout |
 | `config/app.php` | Environment, database, and mail |
 | `sql/schema.sql` | Fresh database and demo data |
