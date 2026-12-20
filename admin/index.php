@@ -5,6 +5,9 @@ require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
 [$user, $restaurant] = require_restaurant_admin();
 $counts = restaurant_counts((int) $restaurant['id']);
+$acceptsReviews = restaurant_accepts_reviews($restaurant);
+$reviewSummary = $acceptsReviews ? review_summary((int) $restaurant['id']) : ['total' => 0, 'average' => null];
+$dishReviewSummary = $acceptsReviews ? owner_dish_review_summary((int) $restaurant['id'], null) : ['total' => 0, 'average' => null];
 $menu = url(menu_path((string) $restaurant['slug']));
 
 render_header('Dashboard', ['active' => 'dashboard', 'i18n' => 'nav.dashboard']);
@@ -33,6 +36,16 @@ render_header('Dashboard', ['active' => 'dashboard', 'i18n' => 'nav.dashboard'])
     <span class="stat-value"><?= (int) $counts['available'] ?></span>
     <span class="stat-label" data-i18n="dash.available">Available now</span>
   </a>
+  <?php if ($acceptsReviews): ?>
+    <a class="stat" href="<?= h(url('/admin/reviews.php')) ?>">
+      <span class="stat-value"><?= (int) $reviewSummary['total'] ?></span>
+      <span class="stat-label" data-i18n="nav.reviews">Reviews</span>
+    </a>
+    <a class="stat" href="<?= h(url('/admin/dish-reviews.php')) ?>">
+      <span class="stat-value"><?= (int) $dishReviewSummary['total'] ?></span>
+      <span class="stat-label" data-i18n="nav.dishReviews">Dish reviews</span>
+    </a>
+  <?php endif; ?>
 </div>
 
 <div class="btn-row">

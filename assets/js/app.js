@@ -148,6 +148,21 @@
     }
   });
 
+  if (window.location.hash) {
+    var hashed = document.querySelector(window.location.hash);
+    var panel = hashed && hashed.querySelector(".dish-review-panel");
+    if (panel) panel.open = true;
+  }
+
+  document.querySelectorAll("[data-auto-filter]").forEach(function (form) {
+    form.addEventListener("change", function (event) {
+      var field = event.target;
+      if (!field || !field.matches || !field.matches("select")) return;
+      if (form.requestSubmit) form.requestSubmit();
+      else form.submit();
+    });
+  });
+
   document.querySelectorAll("[data-preview]").forEach(function (input) {
     input.addEventListener("change", function () {
       var img = document.querySelector(input.getAttribute("data-preview"));

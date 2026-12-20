@@ -8,5 +8,6 @@ Options -Indexes
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteRule ^(config|includes|sql|storage)(/|$) - [F,L]
+  RewriteRule ^m/([a-z0-9-]+)/reviews/?$ reviews.php?slug=$1 [L,QSA,NC]
   RewriteRule ^m/([a-z0-9-]+)/?$ menu.php?slug=$1 [L,QSA,NC]
 </IfModule>

@@ -43,7 +43,9 @@ $stats = db()->query(
         (SELECT COUNT(*) FROM users) AS users,
         (SELECT COUNT(*) FROM dishes) AS dishes,
         (SELECT COUNT(*) FROM restaurants WHERE is_active = 1 AND is_published = 1) AS live,
-        (SELECT COUNT(*) FROM advertisements WHERE is_active = 1) AS ads'
+        (SELECT COUNT(*) FROM advertisements WHERE is_active = 1) AS ads,
+        (SELECT COUNT(*) FROM reviews) AS reviews,
+        (SELECT COUNT(*) FROM dish_reviews) AS dish_reviews'
 )->fetch() ?: ['restaurants' => 0, 'users' => 0, 'dishes' => 0, 'live' => 0];
 
 $recent = db()->query(
@@ -89,6 +91,14 @@ render_header('Overview', ['active' => 'overview', 'i18n' => 'nav.overview']);
   <a class="stat" href="<?= h(url('/system/users.php')) ?>">
     <span class="stat-value"><?= (int) $stats['users'] ?></span>
     <span class="stat-label" data-i18n="nav.users">Users</span>
+  </a>
+  <a class="stat" href="<?= h(url('/system/reviews.php')) ?>">
+    <span class="stat-value"><?= (int) ($stats['reviews'] ?? 0) ?></span>
+    <span class="stat-label" data-i18n="nav.reviews">Reviews</span>
+  </a>
+  <a class="stat" href="<?= h(url('/system/dish-reviews.php')) ?>">
+    <span class="stat-value"><?= (int) ($stats['dish_reviews'] ?? 0) ?></span>
+    <span class="stat-label" data-i18n="nav.dishReviews">Dish reviews</span>
   </a>
   <a class="stat" href="<?= h(url('/system/ads.php')) ?>">
     <span class="stat-value"><?= (int) $stats['ads'] ?></span>

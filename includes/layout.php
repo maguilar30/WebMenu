@@ -136,20 +136,7 @@ function render_header(string $title, array $options = []): void
         echo '<button class="btn btn-small btn-secondary" type="submit" data-i18n="nav.logout">Log out</button></form>';
         echo '</div>';
     } else {
-        echo '<header class="public-bar"><div class="public-bar-inner">';
-        echo '<a class="brand" href="' . h(url('/index.php')) . '">' . site_logo_html() . site_brand_label() . '</a>';
-        echo '<nav class="public-nav" data-i18n-aria="nav.accountMenu" aria-label="Account">';
-        echo '<a class="' . ($active === 'restaurants' ? 'is-active' : '') . '" href="' . h(url('/index.php')) . '" data-i18n="nav.restaurants">Restaurants</a>';
-        if ($user) {
-            echo '<a class="' . ($active === 'account' ? 'is-active' : '') . '" href="' . h(url('/account.php')) . '" data-i18n="nav.account">Account</a>';
-            echo '<form method="post" action="' . h(url('/logout.php')) . '">' . csrf_field();
-            echo '<button class="linkish" type="submit" data-i18n="nav.logout">Log out</button></form>';
-        } else {
-            echo '<a class="' . ($active === 'login' ? 'is-active' : '') . '" href="' . h(url('/login.php')) . '" data-i18n="nav.login">Log in</a>';
-            echo '<a class="btn btn-small btn-primary" href="' . h(url('/register.php')) . '" data-i18n="nav.register">Register</a>';
-        }
-        echo lang_switch_html();
-        echo '</nav></div></header>';
+        render_public_bar($user, $active);
     }
 
     $mainClass = 'content' . (!empty($options['narrow']) ? ' content-narrow' : '');
@@ -157,24 +144,88 @@ function render_header(string $title, array $options = []): void
     render_flashes();
 }
 
+function render_public_bar(?array $user, string $active): void
+{
+    echo '<header class="public-bar"><div class="public-bar-inner">';
+    echo '<a class="brand" href="' . h(url('/index.php')) . '">' . site_logo_html() . site_brand_label() . '</a>';
+    echo '<nav class="public-nav" data-i18n-aria="nav.accountMenu" aria-label="Account">';
+    echo '<a class="' . ($active === 'restaurants' ? 'is-active' : '') . '" href="' . h(url('/index.php')) . '" data-i18n="nav.restaurants">Restaurants</a>';
+    if ($user) {
+        echo '<a class="' . ($active === 'account' ? 'is-active' : '') . '" href="' . h(url('/account.php')) . '" data-i18n="nav.account">Account</a>';
+        echo '<p class="topbar-user">' . h((string) $user['name']) . '</p>';
+        echo '<form method="post" action="' . h(url('/logout.php')) . '">' . csrf_field();
+        echo '<button class="linkish" type="submit" data-i18n="nav.logout">Log out</button></form>';
+    } else {
+        echo '<a class="' . ($active === 'login' ? 'is-active' : '') . '" href="' . h(url('/login.php')) . '" data-i18n="nav.login">Log in</a>';
+        echo '<a class="btn btn-small btn-primary" href="' . h(url('/register.php')) . '" data-i18n="nav.register">Register</a>';
+    }
+    echo lang_switch_html();
+    echo '</nav></div></header>';
+}
+
+function sidebar_icon(string $key): string
+{
+    $paths = [
+        'overview' => '<rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/>',
+        'dashboard' => '<rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="4" rx="1.2"/><rect x="13.5" y="10.5" width="7" height="10" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/>',
+        'restaurants' => '<path d="M4 10.5h16"/><path d="M6 10.5V7.2L8 4h8l2 3.2v3.3"/><path d="M6 10.5V20h12v-9.5"/><path d="M10 20v-4.5h4V20"/>',
+        'reviews' => '<path d="M12 3.6 14.4 8.8l5.6.6-4.2 3.7 1.2 5.5L12 16.1 7 18.6l1.2-5.5L4 9.4l5.6-.6z"/>',
+        'dish-reviews' => '<path d="M4 13.5h16"/><path d="M6.5 13.5a5.5 5.5 0 0 1 11 0"/><path d="M8 17.5h8"/><path d="M9 17.5c.3 1.6 1.4 2.5 3 2.5s2.7-.9 3-2.5"/>',
+        'ads' => '<path d="M4 10v4h3.2L15 18.2V5.8L7.2 10z"/><path d="M17 9.2a3.4 3.4 0 0 1 0 5.6"/><path d="M7.2 14.2 8.4 18"/>',
+        'users' => '<circle cx="9" cy="8" r="2.7"/><circle cx="16" cy="9" r="2.1"/><path d="M3.8 19c.5-2.8 2.6-4.3 5.2-4.3s4.7 1.5 5.2 4.3"/><path d="M14.2 14.8c1.3-.4 2.6-.2 3.6.8.8.9 1.2 2 1.4 3.4"/>',
+        'account' => '<circle cx="12" cy="8" r="3"/><path d="M5 19.2c.8-3.1 3.1-4.7 7-4.7s6.2 1.6 7 4.7"/>',
+        'categories' => '<path d="M4 12.2V5.2h6.6l9 9-6.6 6.6z"/><circle cx="8.6" cy="9" r="1.1" fill="currentColor" stroke="none"/>',
+        'dishes' => '<path d="M8 3.5v6.2a2 2 0 0 1-4 0V3.5"/><path d="M6 9.7V20.5"/><path d="M16 3.5c1.4 1.8 2.1 3.6 2.1 5.6 0 1.8-.9 3-2.1 3s-2.1-1.2-2.1-3c0-2 0.7-3.8 2.1-5.6z"/><path d="M16 12.1V20.5"/>',
+        'branding' => '<path d="M12 4.2a7.6 7.6 0 1 0 0 15.2h1.1a1.8 1.8 0 0 0 0-3.6H12a1.8 1.8 0 0 1 0-3.6h.4A7.6 7.6 0 0 0 12 4.2z"/><circle cx="8.2" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="10.2" cy="7.3" r=".9" fill="currentColor" stroke="none"/><circle cx="13.6" cy="7.3" r=".9" fill="currentColor" stroke="none"/>',
+        'qr' => '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2zM16 16h2v2h-2z"/>',
+        'menu' => '<path d="M4 6.2A2.2 2.2 0 0 1 6.2 4H12v16H6.2A2.2 2.2 0 0 0 4 22.2z"/><path d="M20 6.2A2.2 2.2 0 0 0 17.8 4H12v16h5.8A2.2 2.2 0 0 1 20 22.2z"/>',
+        'directory' => '<path d="M12 21s6.5-5.7 6.5-10.2a6.5 6.5 0 1 0-13 0C5.5 15.3 12 21 12 21z"/><circle cx="12" cy="10.6" r="2.1"/>',
+    ];
+    $body = $paths[$key] ?? $paths['overview'];
+    return '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' . $body . '</svg>';
+}
+
+function sidebar_sort_key(string $label): string
+{
+    $label = mb_strtolower($label);
+    return strtr($label, [
+        'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n',
+    ]);
+}
+
 function render_sidebar(array $user, string $active): void
 {
     $items = $user['role'] === 'system_admin'
         ? [
-            ['key' => 'overview', 'href' => url('/system/index.php'), 'label' => 'Overview', 'i18n' => 'nav.overview'],
-            ['key' => 'restaurants', 'href' => url('/system/restaurants.php'), 'label' => 'Restaurants', 'i18n' => 'nav.restaurants'],
-            ['key' => 'ads', 'href' => url('/system/ads.php'), 'label' => 'Advertising', 'i18n' => 'nav.advertising'],
-            ['key' => 'users', 'href' => url('/system/users.php'), 'label' => 'Users', 'i18n' => 'nav.users'],
-            ['key' => 'account', 'href' => url('/account.php'), 'label' => 'Account', 'i18n' => 'nav.account'],
+            ['key' => 'overview', 'href' => url('/system/index.php'), 'label' => 'Overview', 'sort' => 'Resumen', 'i18n' => 'nav.overview'],
+            ['key' => 'restaurants', 'href' => url('/system/restaurants.php'), 'label' => 'Restaurants', 'sort' => 'Restaurantes', 'i18n' => 'nav.restaurants'],
+            ['key' => 'reviews', 'href' => url('/system/reviews.php'), 'label' => 'Reviews', 'sort' => 'Reseñas', 'i18n' => 'nav.reviews'],
+            ['key' => 'dish-reviews', 'href' => url('/system/dish-reviews.php'), 'label' => 'Dish reviews', 'sort' => 'Reseñas de platos', 'i18n' => 'nav.dishReviews'],
+            ['key' => 'ads', 'href' => url('/system/ads.php'), 'label' => 'Advertising', 'sort' => 'Publicidad', 'i18n' => 'nav.advertising'],
+            ['key' => 'users', 'href' => url('/system/users.php'), 'label' => 'Users', 'sort' => 'Usuarios', 'i18n' => 'nav.users'],
+            ['key' => 'account', 'href' => url('/account.php'), 'label' => 'Account', 'sort' => 'Cuenta', 'i18n' => 'nav.account'],
+            ['key' => 'directory', 'href' => url('/index.php'), 'label' => 'Public directory', 'sort' => 'Directorio público', 'i18n' => 'nav.directory'],
         ]
-        : [
-            ['key' => 'dashboard', 'href' => url('/admin/index.php'), 'label' => 'Dashboard', 'i18n' => 'nav.dashboard'],
-            ['key' => 'categories', 'href' => url('/admin/categories.php'), 'label' => 'Categories', 'i18n' => 'nav.categories'],
-            ['key' => 'dishes', 'href' => url('/admin/dishes.php'), 'label' => 'Dishes', 'i18n' => 'nav.dishes'],
-            ['key' => 'branding', 'href' => url('/admin/branding.php'), 'label' => 'Branding', 'i18n' => 'nav.branding'],
-            ['key' => 'qr', 'href' => url('/admin/qr.php'), 'label' => 'QR code', 'i18n' => 'nav.qr'],
-            ['key' => 'account', 'href' => url('/account.php'), 'label' => 'Account', 'i18n' => 'nav.account'],
-        ];
+        : array_values(array_filter([
+            ['key' => 'dashboard', 'href' => url('/admin/index.php'), 'label' => 'Dashboard', 'sort' => 'Panel', 'i18n' => 'nav.dashboard'],
+            restaurant_accepts_reviews(['plan' => $user['restaurant_plan'] ?? null])
+                ? ['key' => 'reviews', 'href' => url('/admin/reviews.php'), 'label' => 'Reviews', 'sort' => 'Reseñas', 'i18n' => 'nav.reviews']
+                : null,
+            restaurant_accepts_reviews(['plan' => $user['restaurant_plan'] ?? null])
+                ? ['key' => 'dish-reviews', 'href' => url('/admin/dish-reviews.php'), 'label' => 'Dish reviews', 'sort' => 'Reseñas de platos', 'i18n' => 'nav.dishReviews']
+                : null,
+            ['key' => 'categories', 'href' => url('/admin/categories.php'), 'label' => 'Categories', 'sort' => 'Categorías', 'i18n' => 'nav.categories'],
+            ['key' => 'dishes', 'href' => url('/admin/dishes.php'), 'label' => 'Dishes', 'sort' => 'Platos', 'i18n' => 'nav.dishes'],
+            ['key' => 'branding', 'href' => url('/admin/branding.php'), 'label' => 'Branding', 'sort' => 'Marca', 'i18n' => 'nav.branding'],
+            ['key' => 'qr', 'href' => url('/admin/qr.php'), 'label' => 'QR code', 'sort' => 'Código QR', 'i18n' => 'nav.qr'],
+            ['key' => 'account', 'href' => url('/account.php'), 'label' => 'Account', 'sort' => 'Cuenta', 'i18n' => 'nav.account'],
+            ($user['role'] === 'restaurant_admin' && !empty($user['restaurant_slug']))
+                ? ['key' => 'menu', 'href' => url(menu_path((string) $user['restaurant_slug'])), 'label' => 'View menu', 'sort' => 'Ver menú', 'i18n' => 'nav.viewMenu', 'external' => true]
+                : ['key' => 'directory', 'href' => url('/index.php'), 'label' => 'Public directory', 'sort' => 'Directorio público', 'i18n' => 'nav.directory'],
+        ]));
+    usort($items, static function (array $a, array $b): int {
+        return sidebar_sort_key((string) $a['sort']) <=> sidebar_sort_key((string) $b['sort']);
+    });
 
     echo '<aside class="sidebar" id="sidebar" data-sidebar>';
     $home = $user['role'] === 'system_admin' ? url('/system/index.php') : url('/admin/index.php');
@@ -184,16 +235,38 @@ function render_sidebar(array $user, string $active): void
     foreach ($items as $item) {
         $class = 'nav-link' . ($active === $item['key'] ? ' is-active' : '');
         $current = $active === $item['key'] ? ' aria-current="page"' : '';
-        echo '<a class="' . $class . '" href="' . h($item['href']) . '"' . $current . ' data-i18n="' . h((string) $item['i18n']) . '">' . h($item['label']) . '</a>';
-    }
-    if ($user['role'] === 'restaurant_admin' && !empty($user['restaurant_slug'])) {
-        $menu = url(menu_path((string) $user['restaurant_slug']));
-        echo '<a class="nav-link" href="' . h($menu) . '" target="_blank" rel="noopener" data-i18n="nav.viewMenu">View menu</a>';
-    } else {
-        echo '<a class="nav-link" href="' . h(url('/index.php')) . '" data-i18n="nav.directory">Public directory</a>';
+        $external = !empty($item['external']) ? ' target="_blank" rel="noopener"' : '';
+        echo '<a class="' . $class . '" href="' . h($item['href']) . '"' . $current . $external . '>'
+            . sidebar_icon((string) $item['key'])
+            . '<span data-i18n="' . h((string) $item['i18n']) . '">' . h($item['label']) . '</span></a>';
     }
     echo '</nav>';
     echo '</aside>';
+}
+
+function menu_context(string $slug): array
+{
+    if (!valid_slug($slug)) {
+        abort_page(404, 'Menu not found', 'That restaurant link does not match a menu.', 'page.menuMissing', 'err.menuMissing');
+    }
+    $restaurant = find_restaurant_by_slug($slug);
+    if (!$restaurant) {
+        abort_page(404, 'Menu not found', 'That restaurant link does not match a menu.', 'page.menuMissing', 'err.menuMissing');
+    }
+    $user = current_user();
+    $visible = (int) $restaurant['is_active'] === 1 && (int) $restaurant['is_published'] === 1;
+    $canPreview = $user && (
+        $user['role'] === 'system_admin'
+        || ($user['role'] === 'restaurant_admin' && (int) $user['restaurant_id'] === (int) $restaurant['id'])
+    );
+    if (!$visible && !$canPreview) {
+        abort_page(404, 'Menu not found', 'That menu is not available.', 'page.menuMissing', 'err.menuUnavailable');
+    }
+    return [
+        'restaurant' => $restaurant,
+        'preview' => !$visible,
+        'sections' => menu_sections((int) $restaurant['id'], (int) $restaurant['show_unavailable'] === 1),
+    ];
 }
 
 function render_menu_open(string $title, array $options): void
@@ -207,12 +280,12 @@ function render_menu_open(string $title, array $options): void
     $ink = contrast_ink($color);
     echo '<body class="theme-menu" style="--brand:' . h($color) . ';--brand-ink:' . h($ink) . '">';
     echo '<a class="skip-link" href="#content" data-i18n="nav.skip">Skip to content</a>';
+    render_public_bar(current_user(), (string) ($options['active'] ?? ''));
     if (!empty($options['preview'])) {
         $back = home_for(current_user() ?? []);
         echo '<div class="preview-banner"><span data-i18n="menu.preview">This preview is hidden from guests.</span> <a href="' . h($back) . '" data-i18n="menu.backDash">Back to your dashboard</a></div>';
     }
     echo '<header class="menu-hero"><div class="menu-hero-inner">';
-    echo '<div class="menu-tools">' . lang_switch_html() . '</div>';
     echo '<p class="menu-kicker"><a href="' . h(url('/index.php')) . '" data-i18n="menu.all">All restaurants</a></p>';
     if (!empty($restaurant['logo_path'])) {
         echo '<img class="menu-logo" src="' . h(upload_url((string) $restaurant['logo_path'])) . '" alt="">';
@@ -220,6 +293,18 @@ function render_menu_open(string $title, array $options): void
         echo '<span class="menu-logo menu-logo-fallback" aria-hidden="true">' . h(initial((string) ($restaurant['name'] ?? $title))) . '</span>';
     }
     echo '<h1>' . h((string) ($restaurant['name'] ?? $title)) . '</h1>';
+    if (restaurant_accepts_reviews($restaurant)) {
+        $summary = review_summary((int) $restaurant['id']);
+        $count = (int) $summary['total'];
+        $label = $count === 1 ? '1 review' : $count . ' reviews';
+        $reviewsUrl = url(reviews_path((string) $restaurant['slug']));
+        $viewer = current_user();
+        echo '<p class="menu-review-line">';
+        if (!empty($options['categories']) && ($viewer === null || user_can_write_review($viewer))) {
+            echo '<a class="btn btn-small btn-primary" href="' . h($reviewsUrl) . '" data-i18n="reviews.write">Write a review</a>';
+        }
+        echo '<a class="menu-review-link" href="' . h($reviewsUrl) . '"' . i18n('reviews.link', ['count' => $count]) . '>' . h($label) . '</a></p>';
+    }
     if (!empty($restaurant['tagline']) || !empty($restaurant['tagline_es'])) {
         echo '<p class="menu-tagline"' . bilingual_attrs(isset($restaurant['tagline']) ? (string) $restaurant['tagline'] : null, isset($restaurant['tagline_es']) ? (string) $restaurant['tagline_es'] : null, true) . '>' . h(bilingual_text(isset($restaurant['tagline']) ? (string) $restaurant['tagline'] : null, isset($restaurant['tagline_es']) ? (string) $restaurant['tagline_es'] : null)) . '</p>';
     }
@@ -242,7 +327,7 @@ function render_menu_open(string $title, array $options): void
     }
     echo '</ul></div></header>';
 
-    if ($sections) {
+    if ($sections && !empty($options['categories'])) {
         echo '<nav class="menu-cats" data-i18n-aria="menu.cats" aria-label="Categories">';
         foreach ($sections as $section) {
             echo '<a href="#cat-' . (int) $section['id'] . '"' . bilingual_attrs((string) $section['name'], isset($section['name_es']) ? (string) $section['name_es'] : null) . '>' . h(bilingual_text((string) $section['name'], isset($section['name_es']) ? (string) $section['name_es'] : null)) . '</a>';

@@ -88,6 +88,388 @@ function set_site_setting(string $key, ?string $value): void
     }
 }
 
+function review_summary(int $restaurantId): array
+{
+    $stmt = db()->prepare('SELECT COUNT(*) AS total, AVG(rating) AS average FROM reviews WHERE restaurant_id = ?');
+    $stmt->execute([$restaurantId]);
+    $row = $stmt->fetch() ?: ['total' => 0, 'average' => null];
+    $total = (int) $row['total'];
+    $average = $total > 0 && $row['average'] !== null ? round((float) $row['average'], 1) : null;
+    return ['total' => $total, 'average' => $average];
+}
+
+function review_authors(int $restaurantId): array
+{
+    $stmt = db()->prepare(
+        'SELECT u.id, u.name,
+                SUM(CASE WHEN r.is_anonymous = 0 THEN 1 ELSE 0 END) AS named_count,
+                SUM(CASE WHEN r.is_anonymous = 1 THEN 1 ELSE 0 END) AS anonymous_count
+         FROM reviews r
+         INNER JOIN users u ON u.id = r.user_id
+         WHERE r.restaurant_id = ?
+         GROUP BY u.id, u.name
+         ORDER BY u.name, u.id'
+    );
+    $stmt->execute([$restaurantId]);
+    return $stmt->fetchAll();
+}
+
+function restaurant_reviews(int $restaurantId, ?int $rating = null, string $sort = 'newest', ?int $userId = null, bool $anonymousOnly = false): array
+{
+    $orders = [
+        'newest' => 'r.created_at DESC, r.id DESC',
+        'oldest' => 'r.created_at ASC, r.id ASC',
+        'stars_desc' => 'r.rating DESC, r.created_at DESC, r.id DESC',
+        'stars_asc' => 'r.rating ASC, r.created_at DESC, r.id DESC',
+    ];
+    $order = $orders[$sort] ?? $orders['newest'];
+    $sql = 'SELECT r.id, r.user_id, r.rating, r.body, r.is_anonymous, r.created_at, u.name
+            FROM reviews r
+            INNER JOIN users u ON u.id = r.user_id
+            WHERE r.restaurant_id = ?';
+    $params = [$restaurantId];
+    if ($rating !== null && $rating >= 1 && $rating <= 5) {
+        $sql .= ' AND r.rating = ?';
+        $params[] = $rating;
+    }
+    if ($anonymousOnly) {
+        $sql .= ' AND r.is_anonymous = 1';
+    } elseif ($userId !== null && $userId > 0) {
+        $sql .= ' AND r.user_id = ? AND r.is_anonymous = 0';
+        $params[] = $userId;
+    }
+    $sql .= ' ORDER BY ' . $order;
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+function admin_review_restaurants(): array
+{
+    return db()->query(
+        'SELECT DISTINCT rest.id, rest.name
+         FROM reviews r
+         INNER JOIN restaurants rest ON rest.id = r.restaurant_id
+         ORDER BY rest.name, rest.id'
+    )->fetchAll();
+}
+
+function admin_review_authors(?int $restaurantId): array
+{
+    $sql = 'SELECT u.id, u.name, u.email
+            FROM reviews r
+            INNER JOIN users u ON u.id = r.user_id
+            WHERE 1 = 1';
+    $params = [];
+    if ($restaurantId !== null && $restaurantId > 0) {
+        $sql .= ' AND r.restaurant_id = ?';
+        $params[] = $restaurantId;
+    }
+    $sql .= ' GROUP BY u.id, u.name, u.email ORDER BY u.name, u.id';
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+function admin_review_summary(?int $restaurantId): array
+{
+    $sql = 'SELECT COUNT(*) AS total, AVG(rating) AS average FROM reviews';
+    $params = [];
+    if ($restaurantId !== null && $restaurantId > 0) {
+        $sql .= ' WHERE restaurant_id = ?';
+        $params[] = $restaurantId;
+    }
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    $row = $stmt->fetch() ?: ['total' => 0, 'average' => null];
+    $total = (int) $row['total'];
+    $average = $total > 0 && $row['average'] !== null ? round((float) $row['average'], 1) : null;
+    return ['total' => $total, 'average' => $average];
+}
+
+function admin_reviews(?int $restaurantId, ?int $rating, string $sort, ?int $userId): array
+{
+    $orders = [
+        'newest' => 'r.created_at DESC, r.id DESC',
+        'oldest' => 'r.created_at ASC, r.id ASC',
+        'stars_desc' => 'r.rating DESC, r.created_at DESC, r.id DESC',
+        'stars_asc' => 'r.rating ASC, r.created_at DESC, r.id DESC',
+    ];
+    $order = $orders[$sort] ?? $orders['newest'];
+    $sql = 'SELECT r.id, r.user_id, r.rating, r.body, r.is_anonymous, r.created_at,
+                   u.name, u.email, rest.id AS restaurant_id, rest.name AS restaurant_name
+            FROM reviews r
+            INNER JOIN users u ON u.id = r.user_id
+            INNER JOIN restaurants rest ON rest.id = r.restaurant_id
+            WHERE 1 = 1';
+    $params = [];
+    if ($restaurantId !== null && $restaurantId > 0) {
+        $sql .= ' AND r.restaurant_id = ?';
+        $params[] = $restaurantId;
+    }
+    if ($rating !== null && $rating >= 1 && $rating <= 5) {
+        $sql .= ' AND r.rating = ?';
+        $params[] = $rating;
+    }
+    if ($userId !== null && $userId > 0) {
+        $sql .= ' AND r.user_id = ?';
+        $params[] = $userId;
+    }
+    $sql .= ' ORDER BY ' . $order;
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+function owner_dish_review_dishes(int $restaurantId): array
+{
+    $stmt = db()->prepare(
+        'SELECT DISTINCT d.id, d.name, d.name_es, d.is_available
+         FROM dish_reviews r
+         INNER JOIN dishes d ON d.id = r.dish_id
+         WHERE r.restaurant_id = ?
+         ORDER BY d.name, d.id'
+    );
+    $stmt->execute([$restaurantId]);
+    return $stmt->fetchAll();
+}
+
+function owner_dish_review_authors(int $restaurantId, ?int $dishId): array
+{
+    $sql = 'SELECT u.id, u.name,
+                   SUM(CASE WHEN r.is_anonymous = 0 THEN 1 ELSE 0 END) AS named_count,
+                   SUM(CASE WHEN r.is_anonymous = 1 THEN 1 ELSE 0 END) AS anonymous_count
+            FROM dish_reviews r
+            INNER JOIN users u ON u.id = r.user_id
+            WHERE r.restaurant_id = ?';
+    $params = [$restaurantId];
+    if ($dishId !== null && $dishId > 0) {
+        $sql .= ' AND r.dish_id = ?';
+        $params[] = $dishId;
+    }
+    $sql .= ' GROUP BY u.id, u.name ORDER BY u.name, u.id';
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+function owner_dish_review_summary(int $restaurantId, ?int $dishId): array
+{
+    $sql = 'SELECT COUNT(*) AS total, AVG(rating) AS average FROM dish_reviews WHERE restaurant_id = ?';
+    $params = [$restaurantId];
+    if ($dishId !== null && $dishId > 0) {
+        $sql .= ' AND dish_id = ?';
+        $params[] = $dishId;
+    }
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    $row = $stmt->fetch() ?: ['total' => 0, 'average' => null];
+    $total = (int) $row['total'];
+    $average = $total > 0 && $row['average'] !== null ? round((float) $row['average'], 1) : null;
+    return ['total' => $total, 'average' => $average];
+}
+
+function owner_dish_reviews(int $restaurantId, ?int $dishId, ?int $rating, string $sort, ?int $userId, bool $anonymousOnly): array
+{
+    $orders = [
+        'newest' => 'r.created_at DESC, r.id DESC',
+        'oldest' => 'r.created_at ASC, r.id ASC',
+        'stars_desc' => 'r.rating DESC, r.created_at DESC, r.id DESC',
+        'stars_asc' => 'r.rating ASC, r.created_at DESC, r.id DESC',
+    ];
+    $order = $orders[$sort] ?? $orders['newest'];
+    $sql = 'SELECT r.id, r.user_id, r.rating, r.body, r.is_anonymous, r.created_at,
+                   u.name, d.name AS dish_name, d.name_es AS dish_name_es, d.is_available
+            FROM dish_reviews r
+            INNER JOIN users u ON u.id = r.user_id
+            INNER JOIN dishes d ON d.id = r.dish_id
+            WHERE r.restaurant_id = ?';
+    $params = [$restaurantId];
+    if ($dishId !== null && $dishId > 0) {
+        $sql .= ' AND r.dish_id = ?';
+        $params[] = $dishId;
+    }
+    if ($rating !== null && $rating >= 1 && $rating <= 5) {
+        $sql .= ' AND r.rating = ?';
+        $params[] = $rating;
+    }
+    if ($anonymousOnly) {
+        $sql .= ' AND r.is_anonymous = 1';
+    } elseif ($userId !== null && $userId > 0) {
+        $sql .= ' AND r.user_id = ? AND r.is_anonymous = 0';
+        $params[] = $userId;
+    }
+    $sql .= ' ORDER BY ' . $order;
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+function admin_dish_review_restaurants(): array
+{
+    return db()->query(
+        'SELECT DISTINCT rest.id, rest.name
+         FROM dish_reviews r
+         INNER JOIN restaurants rest ON rest.id = r.restaurant_id
+         ORDER BY rest.name, rest.id'
+    )->fetchAll();
+}
+
+function admin_dish_review_dishes(?int $restaurantId): array
+{
+    $sql = 'SELECT DISTINCT d.id, d.name, d.name_es, rest.name AS restaurant_name
+            FROM dish_reviews r
+            INNER JOIN dishes d ON d.id = r.dish_id
+            INNER JOIN restaurants rest ON rest.id = r.restaurant_id
+            WHERE 1 = 1';
+    $params = [];
+    if ($restaurantId !== null && $restaurantId > 0) {
+        $sql .= ' AND r.restaurant_id = ?';
+        $params[] = $restaurantId;
+    }
+    $sql .= ' ORDER BY rest.name, d.name, d.id';
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+function admin_dish_review_authors(?int $restaurantId, ?int $dishId): array
+{
+    $sql = 'SELECT u.id, u.name, u.email
+            FROM dish_reviews r
+            INNER JOIN users u ON u.id = r.user_id
+            WHERE 1 = 1';
+    $params = [];
+    if ($restaurantId !== null && $restaurantId > 0) {
+        $sql .= ' AND r.restaurant_id = ?';
+        $params[] = $restaurantId;
+    }
+    if ($dishId !== null && $dishId > 0) {
+        $sql .= ' AND r.dish_id = ?';
+        $params[] = $dishId;
+    }
+    $sql .= ' GROUP BY u.id, u.name, u.email ORDER BY u.name, u.id';
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+function admin_dish_review_summary(?int $restaurantId, ?int $dishId): array
+{
+    $sql = 'SELECT COUNT(*) AS total, AVG(rating) AS average FROM dish_reviews WHERE 1 = 1';
+    $params = [];
+    if ($restaurantId !== null && $restaurantId > 0) {
+        $sql .= ' AND restaurant_id = ?';
+        $params[] = $restaurantId;
+    }
+    if ($dishId !== null && $dishId > 0) {
+        $sql .= ' AND dish_id = ?';
+        $params[] = $dishId;
+    }
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    $row = $stmt->fetch() ?: ['total' => 0, 'average' => null];
+    $total = (int) $row['total'];
+    $average = $total > 0 && $row['average'] !== null ? round((float) $row['average'], 1) : null;
+    return ['total' => $total, 'average' => $average];
+}
+
+function admin_dish_reviews(?int $restaurantId, ?int $dishId, ?int $rating, string $sort, ?int $userId): array
+{
+    $orders = [
+        'newest' => 'r.created_at DESC, r.id DESC',
+        'oldest' => 'r.created_at ASC, r.id ASC',
+        'stars_desc' => 'r.rating DESC, r.created_at DESC, r.id DESC',
+        'stars_asc' => 'r.rating ASC, r.created_at DESC, r.id DESC',
+    ];
+    $order = $orders[$sort] ?? $orders['newest'];
+    $sql = 'SELECT r.id, r.user_id, r.rating, r.body, r.is_anonymous, r.created_at,
+                   u.name, u.email, rest.id AS restaurant_id, rest.name AS restaurant_name,
+                   d.name AS dish_name, d.name_es AS dish_name_es, d.is_available
+            FROM dish_reviews r
+            INNER JOIN users u ON u.id = r.user_id
+            INNER JOIN restaurants rest ON rest.id = r.restaurant_id
+            INNER JOIN dishes d ON d.id = r.dish_id
+            WHERE 1 = 1';
+    $params = [];
+    if ($restaurantId !== null && $restaurantId > 0) {
+        $sql .= ' AND r.restaurant_id = ?';
+        $params[] = $restaurantId;
+    }
+    if ($dishId !== null && $dishId > 0) {
+        $sql .= ' AND r.dish_id = ?';
+        $params[] = $dishId;
+    }
+    if ($rating !== null && $rating >= 1 && $rating <= 5) {
+        $sql .= ' AND r.rating = ?';
+        $params[] = $rating;
+    }
+    if ($userId !== null && $userId > 0) {
+        $sql .= ' AND r.user_id = ?';
+        $params[] = $userId;
+    }
+    $sql .= ' ORDER BY ' . $order;
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+function dish_review_bundle(int $restaurantId): array
+{
+    $summaryStmt = db()->prepare(
+        'SELECT dish_id, COUNT(*) AS total, AVG(rating) AS average
+         FROM dish_reviews
+         WHERE restaurant_id = ?
+         GROUP BY dish_id'
+    );
+    $summaryStmt->execute([$restaurantId]);
+    $summary = [];
+    foreach ($summaryStmt->fetchAll() as $row) {
+        $total = (int) $row['total'];
+        $summary[(int) $row['dish_id']] = [
+            'total' => $total,
+            'average' => $total > 0 ? round((float) $row['average'], 1) : null,
+        ];
+    }
+    $listStmt = db()->prepare(
+        'SELECT r.id, r.dish_id, r.user_id, r.rating, r.body, r.is_anonymous, r.created_at, u.name
+         FROM dish_reviews r
+         INNER JOIN users u ON u.id = r.user_id
+         WHERE r.restaurant_id = ?
+         ORDER BY r.created_at DESC, r.id DESC'
+    );
+    $listStmt->execute([$restaurantId]);
+    $reviews = [];
+    foreach ($listStmt->fetchAll() as $row) {
+        $reviews[(int) $row['dish_id']][] = $row;
+    }
+    return ['summary' => $summary, 'reviews' => $reviews];
+}
+
+function find_restaurant_dish(int $restaurantId, int $dishId): ?array
+{
+    $stmt = db()->prepare('SELECT id, is_available FROM dishes WHERE id = ? AND restaurant_id = ? LIMIT 1');
+    $stmt->execute([$dishId, $restaurantId]);
+    $row = $stmt->fetch();
+    return $row ?: null;
+}
+
+function save_dish_review(int $restaurantId, int $dishId, int $userId, int $rating, ?string $body, bool $anonymous): void
+{
+    db()->prepare(
+        'INSERT INTO dish_reviews (restaurant_id, dish_id, user_id, rating, body, is_anonymous)
+         VALUES (?, ?, ?, ?, ?, ?)'
+    )->execute([$restaurantId, $dishId, $userId, $rating, $body, $anonymous ? 1 : 0]);
+}
+
+function save_review(int $restaurantId, int $userId, int $rating, ?string $body, bool $anonymous): void
+{
+    db()->prepare(
+        'INSERT INTO reviews (restaurant_id, user_id, rating, body, is_anonymous)
+         VALUES (?, ?, ?, ?, ?)'
+    )->execute([$restaurantId, $userId, $rating, $body, $anonymous ? 1 : 0]);
+}
+
 function restaurant_counts(int $restaurantId): array
 {
     $stmt = db()->prepare(

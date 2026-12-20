@@ -102,6 +102,11 @@ function menu_path(string $slug): string
     return '/m/' . rawurlencode($slug);
 }
 
+function reviews_path(string $slug): string
+{
+    return menu_path($slug) . '/reviews';
+}
+
 function request_is_https(): bool
 {
     $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
@@ -432,6 +437,8 @@ function i18n_message_key(string $message): ?string
         'Enter a symbol such as $ or €.' => 'err.currency',
         'Choose a color.' => 'err.color',
         'Choose Free, Basic, Advanced, or Premium.' => 'err.plan',
+        'Choose a rating from 1 to 5.' => 'err.rating',
+        'Keep the comment to 1000 characters or fewer.' => 'err.reviewBody',
         'Enter the owner name.' => 'err.ownerName',
         'That email is already used.' => 'err.emailUsedShort',
         'Enter a name (120 characters or fewer).' => 'err.userName',
@@ -471,6 +478,7 @@ function i18n_message_key(string $message): ?string
         'Restaurant created.' => 'flash.restaurantCreated',
         'Add a category before adding dishes.' => 'flash.needCategory',
         'That dish is not on this menu.' => 'flash.dishMissing',
+        'That dish is unavailable.' => 'flash.dishUnavailable',
         'Dish saved.' => 'flash.dishSaved',
         'Dish added.' => 'flash.dishAdded',
         'Branding saved. The public link changed, so print a new QR code.' => 'flash.brandSavedLink',
@@ -515,6 +523,16 @@ function restaurant_plan(?string $plan): string
 {
     $plan = strtolower(trim((string) $plan));
     return in_array($plan, restaurant_plans(), true) ? $plan : 'free';
+}
+
+function restaurant_accepts_reviews(array $restaurant): bool
+{
+    return in_array(restaurant_plan(isset($restaurant['plan']) ? (string) $restaurant['plan'] : null), ['advanced', 'premium'], true);
+}
+
+function user_can_write_review(?array $user): bool
+{
+    return $user !== null && ($user['role'] ?? '') === 'user';
 }
 
 function checked(bool $on): string

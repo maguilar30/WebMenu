@@ -50,6 +50,8 @@ function ensure_installed(): void
     ensure_restaurant_translations();
     ensure_restaurant_plans();
     ensure_site_settings();
+    ensure_reviews();
+    ensure_dish_reviews();
 }
 
 function ensure_category_translations(): void
@@ -91,6 +93,52 @@ function ensure_restaurant_plans(): void
     if (!in_array('plan', $columns, true)) {
         db()->exec("ALTER TABLE restaurants ADD COLUMN plan ENUM('free','basic','advanced','premium') NOT NULL DEFAULT 'free' AFTER is_active");
     }
+}
+
+function ensure_reviews(): void
+{
+    db()->exec(
+        'CREATE TABLE IF NOT EXISTS reviews (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            restaurant_id INT UNSIGNED NOT NULL,
+            user_id INT UNSIGNED NOT NULL,
+            rating TINYINT UNSIGNED NOT NULL,
+            body TEXT NULL,
+            is_anonymous TINYINT(1) NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            KEY idx_reviews_restaurant (restaurant_id, created_at),
+            CONSTRAINT fk_reviews_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
+            CONSTRAINT fk_reviews_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+            CONSTRAINT chk_review_rating CHECK (rating BETWEEN 1 AND 5)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+    $index = db()->query("SHOW INDEX FROM reviews WHERE Key_name = 'uq_reviews_user_restaurant'")->fetch();
+    if ($index) {
+        db()->exec('ALTER TABLE reviews DROP INDEX uq_reviews_user_restaurant');
+    }
+}
+
+function ensure_dish_reviews(): void
+{
+    db()->exec(
+        'CREATE TABLE IF NOT EXISTS dish_reviews (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            restaurant_id INT UNSIGNED NOT NULL,
+            dish_id INT UNSIGNED NOT NULL,
+            user_id INT UNSIGNED NOT NULL,
+            rating TINYINT UNSIGNED NOT NULL,
+            body TEXT NULL,
+            is_anonymous TINYINT(1) NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            KEY idx_dish_reviews_dish (dish_id, created_at),
+            CONSTRAINT fk_dish_reviews_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
+            CONSTRAINT fk_dish_reviews_dish FOREIGN KEY (dish_id) REFERENCES dishes (id) ON DELETE CASCADE,
+            CONSTRAINT fk_dish_reviews_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+            CONSTRAINT chk_dish_review_rating CHECK (rating BETWEEN 1 AND 5)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
 }
 
 function ensure_site_settings(): void
