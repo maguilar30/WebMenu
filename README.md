@@ -6,6 +6,8 @@ The app is plain PHP 8.2 or newer (including PHP 8.5) and MySQL or MariaDB. It h
 
 Restaurant owners and guests can open **Guide** in the footer of every page (`guide.php`). The same walkthrough is in [docs/guide.md](docs/guide.md). It shows how an owner sets up branding, categories, dishes, and the table QR code, and how a guest finds a menu, shares a dish, writes a review, and sends a comment. The pictures are of the sample restaurant Harbor & Rye. On the page they follow the language menu: Spanish pictures in Spanish, English pictures in English.
 
+Developers can read the application flows, file names, and methods in [docs/architecture.md](docs/architecture.md). The visual flowchart is [docs/WebMenuCR_Architecture_Flowchart.html](docs/WebMenuCR_Architecture_Flowchart.html).
+
 ## Who can sign in
 
 | Role | What they can do |
@@ -206,6 +208,23 @@ Changed files can be uploaded from this computer with `deploy/upload-webhostingp
 
 `-DryRun` lists the files and does not connect. `-FtpUser` and `-RemoteDir` override the config for one run. The script always skips `config/app.php`, even if that path is removed from the exclude list, plus `storage/` and `uploads/`. Update `config/app.php` on the server by hand.
 
+## GitHub branches
+
+The repository is [maguilar30/WebMenu](https://github.com/maguilar30/WebMenu). `Development`, `Staging`, and `master` are protected. Direct commits to those branches are blocked, including for the repository owner. Create a working branch, then open a pull request.
+
+| Branch | How changes land | Approval |
+| --- | --- | --- |
+| `Development` | Pull request from a working branch | None. A developer can merge the pull request. |
+| `Staging` | Pull request from `Development` only | The repository owner must approve. |
+| `master` | Pull request | The repository owner must approve. |
+
+1. Branch from `Development`.
+2. Open a pull request into `Development` and merge it. No review is required.
+3. Open a pull request from `Development` into `Staging`. A check named `require-development` fails if the source branch is anything other than `Development`. The owner approves that pull request.
+4. Open a pull request into `master`. The owner approves that pull request.
+
+`.github/CODEOWNERS` names the owner as the required reviewer for `Staging` and `master`. GitHub does not let a pull request author approve their own pull request, so a developer pull request into those branches waits for the owner.
+
 ## Layout
 
 | Path | Purpose |
@@ -220,4 +239,6 @@ Changed files can be uploaded from this computer with `deploy/upload-webhostingp
 | `uploads/` | Restaurant logos, the site logo, dish photos, and ad images |
 | `favicon.ico` | Icon shown in the browser tab |
 | `assets/` | CSS and JavaScript, including the language menu |
+| `docs/` | Owner and guest guide, architecture notes, and the visual flowchart |
+| `.github/` | Code owners and the Staging source-branch check |
 | `deploy/` | Local WebhostingPad upload script and FTP settings. Not in git. |
