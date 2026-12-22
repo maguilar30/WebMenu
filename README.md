@@ -219,11 +219,13 @@ The repository is [maguilar30/WebMenu](https://github.com/maguilar30/WebMenu). `
 | `master` | Pull request | The repository owner must approve. |
 
 1. Branch from `Development`.
-2. Open a pull request into `Development` and merge it. No review is required.
+2. Open a pull request into `Development` and merge it. No review is required. That merge starts the **Deploy Development** workflow, which uploads the tracked files to the WebHostingPad development site. `config/app.php`, `deploy/`, `storage/`, and `uploads/` stay off that upload.
 3. Open a pull request from `Development` into `Staging`. A check named `require-development` fails if the source branch is anything other than `Development`. The owner approves that pull request.
 4. Open a pull request into `master`. The owner approves that pull request.
 
 `.github/CODEOWNERS` names the owner as the required reviewer for `Staging` and `master`. GitHub does not let a pull request author approve their own pull request, so a developer pull request into those branches waits for the owner.
+
+The development FTP host, user, password, and folder live in GitHub Actions secrets. They are not stored in git.
 
 ## Layout
 
@@ -240,5 +242,5 @@ The repository is [maguilar30/WebMenu](https://github.com/maguilar30/WebMenu). `
 | `favicon.ico` | Icon shown in the browser tab |
 | `assets/` | CSS and JavaScript, including the language menu |
 | `docs/` | Owner and guest guide, architecture notes, and the visual flowchart |
-| `.github/` | Code owners and the Staging source-branch check |
+| `.github/` | Code owners, branch source checks, and the Development upload workflow |
 | `deploy/` | Local WebhostingPad upload script and FTP settings. Not in git. |
