@@ -1,0 +1,98 @@
+name: Deploy Development
+
+on:
+  push:
+    branches:
+      - Development
+  workflow_dispatch:
+
+jobs:
+  upload:
+    name: upload-webhostingpad-development
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Development
+        uses: actions/checkout@v4
+
+      - name: Upload tracked files to WebHostingPad
+        env:
+          FTP_HOST: ${{ secrets.WEBHOSTINGPAD_DEV_FTP_HOST }}
+          FTP_PORT: ${{ secrets.WEBHOSTINGPAD_DEV_FTP_PORT }}
+          FTP_USER: ${{ secrets.WEBHOSTINGPAD_DEV_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.WEBHOSTINGPAD_DEV_FTP_PASSWORD }}
+          FTP_REMOTE_DIR: ${{ secrets.WEBHOSTINGPAD_DEV_FTP_REMOTE_DIR }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${FTP_HOST}" ] || [ -z "${FTP_USER}" ] || [ -z "${FTP_PASSWORD}" ]; then
+            echo "Development FTP secrets are missing."
+            exit 1
+          fi
+
+          port="${FTP_PORT:-21}"
+          remote_dir="$(printf '%s' "${FTP_REMOTE_DIR:-.}" | sed 's#\\#/#g; s#^/##; s#/$##')"
+          if [ -z "${remote_dir}" ]; then
+            remote_dir="."
+          fi
+          case "${remote_dir}" in
+            *..*)
+              echo "The target folder cannot contain '..'."
+              exit 1
+              ;;
+          esac
+
+          exclude_file="$(mktemp)"
+          cat > "${exclude_file}" <<'EOF'
+          config/app.php
+          deploy
+          storage
+          uploads
+          .git
+          .gitignore
+          EOF
+
+          is_excluded() {
+            local path="$1"
+            local prefix
+            while IFS= read -r prefix; do
+              prefix="$(printf '%s' "${prefix}" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s#\\#/#g; s#^/##; s#/$##')"
+              [ -z "${prefix}" ] && continue
+              if [ "${path}" = "${prefix}" ] || [[ "${path}" == "${prefix}/"* ]]; then
+                return 0
+              fi
+            done < "${exclude_file}"
+            return 1
+          }
+
+          cfg="$(mktemp)"
+          trap 'rm -f "${cfg}" "${exclude_file}"' EXIT
+          escaped_user="${FTP_USER//\\/\\\\}"
+          escaped_user="${escaped_user//\"/\\\"}"
+          escaped_pass="${FTP_PASSWORD//\\/\\\\}"
+          escaped_pass="${escaped_pass//\"/\\\"}"
+          printf 'user = "%s:%s"\n' "${escaped_user}" "${escaped_pass}" > "${cfg}"
+
+          if [ "${remote_dir}" = "." ]; then
+            remote_root="ftp://${FTP_HOST}:${port}"
+          else
+            remote_root="ftp://${FTP_HOST}:${port}/${remote_dir}"
+          fi
+
+          echo "FTP user: ${FTP_USER}"
+          echo "Target: ${FTP_HOST}/${remote_dir}"
+
+          uploaded=0
+          while IFS= read -r rel; do
+            [ -z "${rel}" ] && continue
+            if is_excluded "${rel}"; then
+              continue
+            fi
+            if [ ! -f "${rel}" ]; then
+              continue
+            fi
+            curl --silent --show-error --ftp-pasv --ftp-create-dirs -T "${rel}" "${remote_root}/${rel}" -K "${cfg}"
+            echo "uploaded ${rel}"
+            uploaded=$((uploaded + 1))
+          done < <(git ls-files)
+
+          echo "Uploaded ${uploaded} files."
