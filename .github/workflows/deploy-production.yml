@@ -1,0 +1,178 @@
+name: Deploy Production
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+jobs:
+  upload:
+    name: upload-webhostingpad-production
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out master
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Upload files changed in the last pull request
+        env:
+          FTP_HOST: ${{ secrets.WEBHOSTINGPAD_PROD_FTP_HOST }}
+          FTP_PORT: ${{ secrets.WEBHOSTINGPAD_PROD_FTP_PORT }}
+          FTP_USER: ${{ secrets.WEBHOSTINGPAD_PROD_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.WEBHOSTINGPAD_PROD_FTP_PASSWORD }}
+          FTP_REMOTE_DIR: ${{ secrets.WEBHOSTINGPAD_PROD_FTP_REMOTE_DIR }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${FTP_HOST}" ] || [ -z "${FTP_USER}" ] || [ -z "${FTP_PASSWORD}" ]; then
+            echo "Production FTP secrets are missing."
+            exit 1
+          fi
+
+          port="${FTP_PORT:-21}"
+          remote_dir="$(printf '%s' "${FTP_REMOTE_DIR:-.}" | sed 's#\\#/#g; s#^/##; s#/$##')"
+          if [ -z "${remote_dir}" ]; then
+            remote_dir="."
+          fi
+          case "${remote_dir}" in
+            *..*)
+              echo "The target folder cannot contain '..'."
+              exit 1
+              ;;
+          esac
+
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            after="$(git rev-parse HEAD)"
+            if git rev-parse --verify HEAD^2 >/dev/null 2>&1; then
+              before="$(git rev-parse HEAD^1)"
+            else
+              before="$(git rev-parse HEAD^)"
+            fi
+          else
+            after="${EVENT_SHA}"
+            before="${EVENT_BEFORE}"
+            if [ -z "${before}" ] || [ "${before}" = "0000000000000000000000000000000000000000" ]; then
+              before="$(git rev-parse "${after}^")"
+            fi
+          fi
+
+          echo "Comparing ${before}..${after}"
+
+          exclude_file="$(mktemp)"
+          cat > "${exclude_file}" <<'EOF'
+          config/app.php
+          deploy
+          storage
+          uploads
+          .git
+          .gitignore
+          .github
+          README.md
+          EOF
+
+          host_cleanup_file="$(mktemp)"
+          cat > "${host_cleanup_file}" <<'EOF'
+          .gitignore
+          .github
+          README.md
+          EOF
+
+          is_excluded() {
+            local path="$1"
+            local list_file="$2"
+            local prefix
+            while IFS= read -r prefix; do
+              prefix="$(printf '%s' "${prefix}" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s#\\#/#g; s#^/##; s#/$##')"
+              [ -z "${prefix}" ] && continue
+              if [ "${path}" = "${prefix}" ] || [[ "${path}" == "${prefix}/"* ]]; then
+                return 0
+              fi
+            done < "${list_file}"
+            return 1
+          }
+
+          remote_path_for() {
+            local rel="$1"
+            if [ "${remote_dir}" = "." ]; then
+              printf '%s' "${rel}"
+            else
+              printf '%s' "${remote_dir}/${rel}"
+            fi
+          }
+
+          cfg="$(mktemp)"
+          trap 'rm -f "${cfg}" "${exclude_file}" "${host_cleanup_file}"' EXIT
+          escaped_user="${FTP_USER//\\/\\\\}"
+          escaped_user="${escaped_user//\"/\\\"}"
+          escaped_pass="${FTP_PASSWORD//\\/\\\\}"
+          escaped_pass="${escaped_pass//\"/\\\"}"
+          printf 'user = "%s:%s"\n' "${escaped_user}" "${escaped_pass}" > "${cfg}"
+
+          if [ "${remote_dir}" = "." ]; then
+            remote_root="ftp://${FTP_HOST}:${port}"
+          else
+            remote_root="ftp://${FTP_HOST}:${port}/${remote_dir}"
+          fi
+
+          echo "FTP user: ${FTP_USER}"
+          echo "Target: ${FTP_HOST}/${remote_dir}"
+
+          delete_remote_file() {
+            local rel="$1"
+            local remote_path
+            remote_path="$(remote_path_for "${rel}")"
+            curl --silent --show-error --ftp-pasv -Q "DELE ${remote_path}" "ftp://${FTP_HOST}:${port}/" -K "${cfg}" >/dev/null
+          }
+
+          uploaded=0
+          deleted=0
+
+          while IFS= read -r rel; do
+            [ -z "${rel}" ] && continue
+            if is_excluded "${rel}" "${exclude_file}"; then
+              echo "skipped ${rel}"
+              continue
+            fi
+            if [ ! -f "${rel}" ]; then
+              continue
+            fi
+            curl --silent --show-error --ftp-pasv --ftp-create-dirs -T "${rel}" "${remote_root}/${rel}" -K "${cfg}"
+            echo "uploaded ${rel}"
+            uploaded=$((uploaded + 1))
+          done < <(git diff --name-only --diff-filter=ACMRT --no-renames "${before}" "${after}")
+
+          while IFS= read -r rel; do
+            [ -z "${rel}" ] && continue
+            if is_excluded "${rel}" "${exclude_file}"; then
+              echo "skipped delete ${rel}"
+              continue
+            fi
+            if delete_remote_file "${rel}"; then
+              echo "deleted ${rel}"
+              deleted=$((deleted + 1))
+            else
+              echo "Could not delete ${rel} on the server. It may already be gone."
+            fi
+          done < <(git diff --name-only --diff-filter=D --no-renames "${before}" "${after}")
+
+          while IFS= read -r rel; do
+            [ -z "${rel}" ] && continue
+            if is_excluded "${rel}" "${host_cleanup_file}"; then
+              delete_remote_file "${rel}" >/dev/null 2>&1 || true
+            fi
+          done < <(git ls-files)
+
+          for leftover in \
+            ".github/workflows" \
+            ".github"
+          do
+            remote_path="$(remote_path_for "${leftover}")"
+            curl --silent --ftp-pasv -Q "RMD ${remote_path}" "ftp://${FTP_HOST}:${port}/" -K "${cfg}" >/dev/null 2>&1 || true
+          done
+
+          echo "Uploaded ${uploaded} files."
+          echo "Deleted ${deleted} files."
