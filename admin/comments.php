@@ -80,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ];
         flash('info', 'This copy is running locally, so the reply is shown here instead of being sent.', 'flash.commentLocal');
     } else {
-        flash('success', 'The reply was emailed.', 'flash.commentReplied');
+        flash('success', 'The reply was emailed. Check the spam folder.', 'flash.commentReplied');
     }
     redirect($listUrl);
 }

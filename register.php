@@ -96,6 +96,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ];
         } elseif ($welcome === null || !send_welcome_email($old['email'], $old['name'], $restaurantName, $restaurantLogo)) {
             flash('info', 'Your account is ready, but the welcome email could not be sent.');
+        } else {
+            flash_mail_sent();
         }
         if ($restaurant) {
             flash('success', 'Your account is ready. You are registered with ' . $restaurant['name'] . '.', 'flash.registeredRestaurant', ['name' => (string) $restaurant['name']]);

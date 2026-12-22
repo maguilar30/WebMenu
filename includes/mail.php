@@ -27,15 +27,18 @@ function mail_sender(): ?array
  * @param array{email: string, name: string} $sender
  * @return array{to: string, subject: string, plain_subject: string, body: string, html: string, headers: string, envelope: string}
  */
-function mail_message(array $sender, string $to, string $subject, string $body, string $html = ''): array
+function mail_message(array $sender, string $to, string $subject, string $body, string $html = '', string $bcc = ''): array
 {
     $safeName = addcslashes($sender['name'], '"\\');
     $headers = [
         'Date: ' . date(DATE_RFC2822),
         'From: "' . $safeName . '" <' . $sender['email'] . '>',
         'Reply-To: ' . $sender['email'],
-        'MIME-Version: 1.0',
     ];
+    if ($bcc !== '') {
+        $headers[] = 'Bcc: ' . $bcc;
+    }
+    $headers[] = 'MIME-Version: 1.0';
     if ($html === '') {
         $headers[] = 'Content-Type: text/plain; charset=UTF-8';
         $headers[] = 'Content-Transfer-Encoding: 8bit';
@@ -368,6 +371,230 @@ function send_comment_reply_email(string $to, string $name, string $comment, str
         $message['headers'],
         $message['envelope']
     );
+}
+
+/**
+ * @return array{to: string, subject: string, plain_subject: string, body: string, html: string, headers: string, envelope: string}|null
+ */
+function build_restaurant_owner_mail(string $to, string $ownerName, string $restaurantName): ?array
+{
+    $sender = mail_sender();
+    if (config('env') === 'local' && $sender === null) {
+        $sender = ['email' => 'local@localhost', 'name' => site_brand_name()];
+    }
+    $to = normalize_email($to);
+    $ownerName = trim(preg_replace('/[\r\n\x00]+/', ' ', $ownerName) ?? '');
+    $restaurantName = trim(preg_replace('/[\r\n\x00]+/', ' ', $restaurantName) ?? '');
+    if ($sender === null || $ownerName === '' || $restaurantName === '' || validate_email($to) !== null || preg_match('/[\r\n]/', $to) === 1) {
+        return null;
+    }
+
+    $app = site_brand_name();
+    $adminLink = absolute_url('/admin/index.php');
+    $loginLink = absolute_url('/login.php');
+    $forgotLink = absolute_url('/forgot-password.php');
+    foreach ([$app, $adminLink, $loginLink, $forgotLink] as $value) {
+        if (preg_match('/[\r\n]/', $value) === 1) {
+            return null;
+        }
+    }
+    if (!str_starts_with($adminLink, 'http://') && !str_starts_with($adminLink, 'https://')) {
+        return null;
+    }
+    if (!str_starts_with($forgotLink, 'http://') && !str_starts_with($forgotLink, 'https://')) {
+        return null;
+    }
+
+    $subject = 'Tu restaurante ' . $restaurantName . ' en ' . $app;
+    $body = "Hola " . $ownerName . ",\r\n\r\n"
+        . "El restaurante " . $restaurantName . " ya está creado en " . $app . ".\r\n\r\n"
+        . "Administra el menú desde esta página:\r\n" . $adminLink . "\r\n\r\n"
+        . "Tu usuario es " . $to . ".\r\n\r\n"
+        . "Cambia la contraseña temporal. En la página de inicio de sesión, abre Olvidé mi contraseña:\r\n"
+        . $loginLink . "\r\n" . $forgotLink . "\r\n\r\n"
+        . "---\r\n\r\n"
+        . "Hello " . $ownerName . ",\r\n\r\n"
+        . "The restaurant " . $restaurantName . " has been created on " . $app . ".\r\n\r\n"
+        . "Open the owner admin page:\r\n" . $adminLink . "\r\n\r\n"
+        . "Your username is " . $to . ".\r\n\r\n"
+        . "Update the temporary password. On the login page, use Forgot password:\r\n"
+        . $loginLink . "\r\n" . $forgotLink . "\r\n";
+    $logoPath = site_setting('logo_path');
+    $logoUrl = is_string($logoPath) && $logoPath !== '' ? mail_public_url(upload_url($logoPath)) : '';
+
+    return mail_message($sender, $to, $subject, $body, restaurant_owner_mail_html($app, $ownerName, $restaurantName, $to, $adminLink, $loginLink, $forgotLink, $logoUrl));
+}
+
+function restaurant_owner_mail_html(string $app, string $ownerName, string $restaurantName, string $to, string $adminLink, string $loginLink, string $forgotLink, string $logoUrl): string
+{
+    $appHtml = h($app);
+    $nameHtml = h($ownerName);
+    $restaurantHtml = h($restaurantName);
+    $toHtml = h($to);
+    $adminHtml = h($adminLink);
+    $loginHtml = h($loginLink);
+    $forgotHtml = h($forgotLink);
+    $logo = '';
+    if ($logoUrl !== '') {
+        $logo = '<img src="' . h($logoUrl) . '" alt="' . $appHtml . '" width="40" height="40" style="display:block;width:40px;height:40px;border:0;border-radius:8px;background:#ffffff;">';
+    }
+    $button = '<a href="' . $adminHtml . '" style="display:inline-block;background:#c6532a;color:#ffffff;font-family:Segoe UI,Arial,sans-serif;font-size:16px;font-weight:600;line-height:1;text-decoration:none;padding:14px 22px;border-radius:999px;">Abrir la administración</a>';
+
+    return '<!DOCTYPE html><html lang="es"><body style="margin:0;padding:0;background:#f3eee6;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3eee6;margin:0;padding:0;">'
+        . '<tr><td align="center" style="padding:32px 16px;">'
+        . '<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;background:#fffdf9;border:1px solid #e4d9cb;border-radius:16px;overflow:hidden;">'
+        . '<tr><td style="padding:20px 28px;background:#fffdf9;border-bottom:1px solid #e4d9cb;">'
+        . '<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+        . ($logo !== '' ? '<td style="padding-right:12px;vertical-align:middle;">' . $logo . '</td>' : '')
+        . '<td style="vertical-align:middle;font-family:Georgia,Palatino,serif;font-size:22px;line-height:1.2;color:#221c16;">' . $appHtml . '</td>'
+        . '</tr></table></td></tr>'
+        . '<tr><td style="height:4px;background:#c6532a;font-size:0;line-height:0;">&nbsp;</td></tr>'
+        . '<tr><td style="padding:28px 28px 8px;font-family:Segoe UI,Arial,sans-serif;color:#221c16;font-size:16px;line-height:1.55;">'
+        . '<h1 style="margin:0 0 12px;font-family:Georgia,Palatino,serif;font-size:28px;line-height:1.2;font-weight:560;color:#221c16;">Tu restaurante está listo</h1>'
+        . '<p style="margin:0 0 14px;">Hola ' . $nameHtml . ', el restaurante <strong>' . $restaurantHtml . '</strong> ya está creado en ' . $appHtml . '.</p>'
+        . '<p style="margin:0 0 18px;">Administra el menú desde la página del dueño.</p>'
+        . $button
+        . '<p style="margin:18px 0 0;font-size:13px;line-height:1.45;color:#6d6258;">Si el botón no abre, copia este enlace:<br><a href="' . $adminHtml . '" style="color:#9a3e1c;word-break:break-all;">' . $adminHtml . '</a></p>'
+        . '<p style="margin:18px 0 8px;">Tu usuario es <strong>' . $toHtml . '</strong>.</p>'
+        . '<p style="margin:0 0 8px;">Cambia la contraseña temporal. En la <a href="' . $loginHtml . '" style="color:#9a3e1c;">página de inicio de sesión</a>, abre Olvidé mi contraseña.</p>'
+        . '<p style="margin:0 0 22px;font-size:13px;line-height:1.45;"><a href="' . $forgotHtml . '" style="color:#9a3e1c;word-break:break-all;">' . $forgotHtml . '</a></p>'
+        . '</td></tr>'
+        . '<tr><td style="padding:22px 28px 28px;font-family:Segoe UI,Arial,sans-serif;color:#6d6258;font-size:15px;line-height:1.55;">'
+        . '<p style="margin:0 0 8px;color:#221c16;"><strong>Your restaurant is ready</strong></p>'
+        . '<p style="margin:0 0 14px;">Hello ' . $nameHtml . ', the restaurant <strong>' . $restaurantHtml . '</strong> has been created on ' . $appHtml . '. Open the owner admin page: <a href="' . $adminHtml . '" style="color:#9a3e1c;word-break:break-all;">' . $adminHtml . '</a></p>'
+        . '<p style="margin:0;">Your username is <strong>' . $toHtml . '</strong>. Update the temporary password. On the <a href="' . $loginHtml . '" style="color:#9a3e1c;">login page</a>, use Forgot password: <a href="' . $forgotHtml . '" style="color:#9a3e1c;word-break:break-all;">' . $forgotHtml . '</a></p>'
+        . '</td></tr>'
+        . '<tr><td style="padding:16px 28px;background:#f3eee6;font-family:Segoe UI,Arial,sans-serif;font-size:13px;line-height:1.4;color:#6d6258;">' . $appHtml . '</td></tr>'
+        . '</table></td></tr></table></body></html>';
+}
+
+function send_restaurant_owner_email(string $to, string $ownerName, string $restaurantName): bool
+{
+    $message = build_restaurant_owner_mail($to, $ownerName, $restaurantName);
+    if ($message === null || $message['envelope'] === '-f local@localhost') {
+        return false;
+    }
+    return @mail(
+        $message['to'],
+        $message['subject'],
+        $message['body'],
+        $message['headers'],
+        $message['envelope']
+    );
+}
+
+function admin_notice_mail_html(string $app, string $message, string $logoUrl): string
+{
+    $appHtml = h($app);
+    $bodyHtml = nl2br(h($message));
+    $logo = '';
+    if ($logoUrl !== '') {
+        $logo = '<img src="' . h($logoUrl) . '" alt="' . $appHtml . '" width="40" height="40" style="display:block;width:40px;height:40px;border:0;border-radius:8px;background:#ffffff;">';
+    }
+
+    return '<!DOCTYPE html><html lang="es"><body style="margin:0;padding:0;background:#f3eee6;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3eee6;margin:0;padding:0;">'
+        . '<tr><td align="center" style="padding:32px 16px;">'
+        . '<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;background:#fffdf9;border:1px solid #e4d9cb;border-radius:16px;overflow:hidden;">'
+        . '<tr><td style="padding:20px 28px;background:#fffdf9;border-bottom:1px solid #e4d9cb;">'
+        . '<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+        . ($logo !== '' ? '<td style="padding-right:12px;vertical-align:middle;">' . $logo . '</td>' : '')
+        . '<td style="vertical-align:middle;font-family:Georgia,Palatino,serif;font-size:22px;line-height:1.2;color:#221c16;">' . $appHtml . '</td>'
+        . '</tr></table></td></tr>'
+        . '<tr><td style="height:4px;background:#c6532a;font-size:0;line-height:0;">&nbsp;</td></tr>'
+        . '<tr><td style="padding:28px 28px 8px;font-family:Segoe UI,Arial,sans-serif;color:#221c16;font-size:16px;line-height:1.55;">'
+        . '<p style="margin:0 0 8px;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#9a3e1c;font-weight:600;">Administración</p>'
+        . '<p style="margin:0;">' . $bodyHtml . '</p>'
+        . '</td></tr>'
+        . '<tr><td style="padding:8px 28px 28px;font-family:Segoe UI,Arial,sans-serif;color:#6d6258;font-size:15px;line-height:1.55;">'
+        . '<p style="margin:0;">A message from the ' . $appHtml . ' administrators.</p>'
+        . '</td></tr>'
+        . '<tr><td style="padding:16px 28px;background:#f3eee6;font-family:Segoe UI,Arial,sans-serif;font-size:13px;line-height:1.4;color:#6d6258;">' . $appHtml . '</td></tr>'
+        . '</table></td></tr></table></body></html>';
+}
+
+/**
+ * @return array{to: string, subject: string, plain_subject: string, body: string, html: string, headers: string, envelope: string}|null
+ */
+/**
+ * @param list<string> $bccEmails
+ */
+function build_admin_notice_mail(string $subject, string $message, string $fromEmail, array $bccEmails): ?array
+{
+    $fromEmail = normalize_email($fromEmail);
+    $subject = trim(preg_replace('/[\r\n\x00]+/', ' ', $subject) ?? '');
+    $message = trim(str_replace("\0", '', $message));
+    $hidden = [];
+    foreach ($bccEmails as $email) {
+        $email = normalize_email((string) $email);
+        if (validate_email($email) !== null || preg_match('/[\r\n]/', $email) === 1) {
+            return null;
+        }
+        if ($email !== $fromEmail) {
+            $hidden[$email] = $email;
+        }
+    }
+    if ($subject === '' || $message === '' || validate_email($fromEmail) !== null || preg_match('/[\r\n]/', $fromEmail) === 1 || $hidden === []) {
+        return null;
+    }
+    $sender = ['email' => $fromEmail, 'name' => site_brand_name()];
+    $app = site_brand_name();
+    $body = $message . "\r\n\r\n---\r\n" . $app . "\r\n\r\nA message from the " . $app . " administrators.\r\n";
+    $logoPath = site_setting('logo_path');
+    $logoUrl = is_string($logoPath) && $logoPath !== '' ? mail_public_url(upload_url($logoPath)) : '';
+
+    $built = mail_message($sender, $fromEmail, $subject, $body, admin_notice_mail_html($app, $message, $logoUrl), implode(', ', $hidden));
+    $built['text'] = $body;
+    $built['from_email'] = $sender['email'];
+    $built['from_name'] = $sender['name'];
+    return $built;
+}
+
+function deliver_mail_message(array $message): bool
+{
+    if (($message['to'] ?? '') === '' || ($message['envelope'] ?? '') === '-f local@localhost') {
+        return false;
+    }
+    return @mail(
+        (string) $message['to'],
+        (string) $message['subject'],
+        (string) $message['body'],
+        (string) $message['headers'],
+        (string) $message['envelope']
+    );
+}
+
+function store_sent_email(array $message, string $bccRecipients, string $status, int $recipientCount): void
+{
+    if (!in_array($status, ['sent', 'failed', 'preview'], true)) {
+        $status = 'failed';
+    }
+    db()->prepare(
+        'INSERT INTO sent_emails
+            (sent_by, from_email, from_name, to_email, bcc_recipients, subject, body_text, body_html, status, recipient_count)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    )->execute([
+        actor_id(),
+        (string) ($message['from_email'] ?? $message['to'] ?? ''),
+        (string) ($message['from_name'] ?? ''),
+        (string) ($message['to'] ?? ''),
+        $bccRecipients,
+        (string) ($message['plain_subject'] ?? ''),
+        (string) ($message['text'] ?? ''),
+        (string) ($message['html'] ?? ''),
+        $status,
+        max(0, $recipientCount),
+    ]);
+}
+
+/**
+ * @param list<string> $bccEmails
+ */
+function send_admin_notice_email(string $subject, string $message, string $fromEmail, array $bccEmails): bool
+{
+    $built = build_admin_notice_mail($subject, $message, $fromEmail, $bccEmails);
+    return $built !== null && deliver_mail_message($built);
 }
 
 function send_welcome_email(string $to, string $name, string $restaurantName = '', string $restaurantLogoPath = ''): bool

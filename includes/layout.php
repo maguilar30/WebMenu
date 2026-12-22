@@ -112,6 +112,7 @@ function render_header(string $title, array $options = []): void
     $suffixAttr = ($titleKey !== '' && $title !== $app) ? ' data-i18n-suffix="' . h($app) . '"' : '';
     layout_state([
         'variant' => $variant,
+        'active' => $active,
         'scripts' => $options['scripts'] ?? [],
     ]);
 
@@ -302,56 +303,45 @@ function render_dish_share(array $restaurant, array $dish): void
     echo '</div></div>';
 }
 
-function sidebar_sort_key(string $label): string
-{
-    $label = mb_strtolower($label);
-    return strtr($label, [
-        'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n',
-    ]);
-}
-
 function render_sidebar(array $user, string $active): void
 {
     $items = $user['role'] === 'system_admin'
         ? [
             ['key' => 'overview', 'href' => url('/system/index.php'), 'label' => 'Overview', 'sort' => 'Resumen', 'i18n' => 'nav.overview'],
+            ['key' => 'directory', 'href' => url('/index.php'), 'label' => 'Public directory', 'sort' => 'Directorio público', 'i18n' => 'nav.directory'],
             ['key' => 'restaurants', 'href' => url('/system/restaurants.php'), 'label' => 'Restaurants', 'sort' => 'Restaurantes', 'i18n' => 'nav.restaurants'],
+            ['key' => 'users', 'href' => url('/system/users.php'), 'label' => 'Users', 'sort' => 'Usuarios', 'i18n' => 'nav.users'],
+            ['key' => 'email', 'href' => url('/system/mail.php'), 'label' => 'Email owners', 'sort' => 'Correo a dueños', 'i18n' => 'nav.mailOwners'],
             ['key' => 'limits', 'href' => url('/system/limits.php'), 'label' => 'Limits', 'sort' => 'Límites', 'i18n' => 'nav.limits'],
+            ['key' => 'ads', 'href' => url('/system/ads.php'), 'label' => 'Advertising', 'sort' => 'Publicidad', 'i18n' => 'nav.advertising'],
+            ['key' => 'comments', 'href' => url('/system/comments.php'), 'label' => 'Comments', 'sort' => 'Comentarios', 'i18n' => 'nav.comments'],
             ['key' => 'reviews', 'href' => url('/system/reviews.php'), 'label' => 'Reviews', 'sort' => 'Reseñas', 'i18n' => 'nav.reviews'],
             ['key' => 'dish-reviews', 'href' => url('/system/dish-reviews.php'), 'label' => 'Dish reviews', 'sort' => 'Reseñas de platos', 'i18n' => 'nav.dishReviews'],
-            ['key' => 'ads', 'href' => url('/system/ads.php'), 'label' => 'Advertising', 'sort' => 'Publicidad', 'i18n' => 'nav.advertising'],
-            ['key' => 'users', 'href' => url('/system/users.php'), 'label' => 'Users', 'sort' => 'Usuarios', 'i18n' => 'nav.users'],
             ['key' => 'changes', 'href' => url('/system/changes.php'), 'label' => 'Change log', 'sort' => 'Registro de cambios', 'i18n' => 'nav.changes'],
-            ['key' => 'comments', 'href' => url('/system/comments.php'), 'label' => 'Comments', 'sort' => 'Comentarios', 'i18n' => 'nav.comments'],
-            ['key' => 'directory', 'href' => url('/index.php'), 'label' => 'Public directory', 'sort' => 'Directorio público', 'i18n' => 'nav.directory'],
         ]
         : array_values(array_filter([
             ['key' => 'dashboard', 'href' => url('/admin/index.php'), 'label' => 'Dashboard', 'sort' => 'Panel', 'i18n' => 'nav.dashboard'],
-            ['key' => 'changes', 'href' => url('/admin/changes.php'), 'label' => 'Change log', 'sort' => 'Registro de cambios', 'i18n' => 'nav.changes'],
+            ['key' => 'branding', 'href' => url('/admin/branding.php'), 'label' => 'Branding', 'sort' => 'Marca', 'i18n' => 'nav.branding'],
+            ['key' => 'categories', 'href' => url('/admin/categories.php'), 'label' => 'Categories', 'sort' => 'Categorías', 'i18n' => 'nav.categories'],
+            ['key' => 'dishes', 'href' => url('/admin/dishes.php'), 'label' => 'Dishes', 'sort' => 'Platos', 'i18n' => 'nav.dishes'],
+            ['key' => 'qr', 'href' => url('/admin/qr.php'), 'label' => 'QR code', 'sort' => 'Código QR', 'i18n' => 'nav.qr'],
+            ['key' => 'comments', 'href' => url('/admin/comments.php'), 'label' => 'Comments', 'sort' => 'Comentarios', 'i18n' => 'nav.comments'],
             restaurant_accepts_reviews(['plan' => $user['restaurant_plan'] ?? null])
                 ? ['key' => 'reviews', 'href' => url('/admin/reviews.php'), 'label' => 'Reviews', 'sort' => 'Reseñas', 'i18n' => 'nav.reviews']
                 : null,
             restaurant_accepts_reviews(['plan' => $user['restaurant_plan'] ?? null])
                 ? ['key' => 'dish-reviews', 'href' => url('/admin/dish-reviews.php'), 'label' => 'Dish reviews', 'sort' => 'Reseñas de platos', 'i18n' => 'nav.dishReviews']
                 : null,
-            ['key' => 'comments', 'href' => url('/admin/comments.php'), 'label' => 'Comments', 'sort' => 'Comentarios', 'i18n' => 'nav.comments'],
-            ['key' => 'categories', 'href' => url('/admin/categories.php'), 'label' => 'Categories', 'sort' => 'Categorías', 'i18n' => 'nav.categories'],
-            ['key' => 'dishes', 'href' => url('/admin/dishes.php'), 'label' => 'Dishes', 'sort' => 'Platos', 'i18n' => 'nav.dishes'],
-            ['key' => 'branding', 'href' => url('/admin/branding.php'), 'label' => 'Branding', 'sort' => 'Marca', 'i18n' => 'nav.branding'],
-            ['key' => 'qr', 'href' => url('/admin/qr.php'), 'label' => 'QR code', 'sort' => 'Código QR', 'i18n' => 'nav.qr'],
+            ['key' => 'changes', 'href' => url('/admin/changes.php'), 'label' => 'Change log', 'sort' => 'Registro de cambios', 'i18n' => 'nav.changes'],
             ($user['role'] === 'restaurant_admin' && !empty($user['restaurant_slug']))
                 ? ['key' => 'menu', 'href' => url(menu_path((string) $user['restaurant_slug'])), 'label' => 'View menu', 'sort' => 'Ver menú', 'i18n' => 'nav.viewMenu', 'external' => true]
                 : ['key' => 'directory', 'href' => url('/index.php'), 'label' => 'Public directory', 'sort' => 'Directorio público', 'i18n' => 'nav.directory'],
         ]));
-    usort($items, static function (array $a, array $b): int {
-        return sidebar_sort_key((string) $a['sort']) <=> sidebar_sort_key((string) $b['sort']);
-    });
-
     echo '<aside class="sidebar" id="sidebar" data-sidebar>';
     $home = $user['role'] === 'system_admin' ? url('/system/index.php') : url('/admin/index.php');
     echo '<a class="brand brand-light" href="' . h($home) . '">' . site_logo_html() . site_brand_label() . '</a>';
     echo '<p class="sidebar-role">' . role_html((string) $user['role']) . '</p>';
-    echo '<nav class="side-nav" data-i18n-aria="nav.admin" aria-label="Admin">';
+    echo '<nav class="side-nav" data-nav-order="fixed" data-i18n-aria="nav.admin" aria-label="Admin">';
     foreach ($items as $item) {
         $class = 'nav-link' . ($active === $item['key'] ? ' is-active' : '');
         $current = $active === $item['key'] ? ' aria-current="page"' : '';
@@ -607,10 +597,13 @@ function render_change_log(?int $restaurantId = null, bool $showRestaurant = fal
 function render_footer(): void
 {
     $state = layout_state();
+    $guideCurrent = ($state['active'] ?? '') === 'guide' ? ' aria-current="page"' : '';
+    $guide = '<a class="no-print" href="' . h(url('/guide.php')) . '"' . $guideCurrent . ' data-i18n="nav.guide">Guide</a>';
     if (($state['variant'] ?? '') === 'menu') {
-        echo '</main><footer class="menu-foot"><a href="' . h(url('/index.php')) . '" data-i18n="menu.all">All restaurants</a><span class="brand brand-foot">' . site_logo_html() . site_brand_label() . '</span></footer>';
+        echo '</main><footer class="menu-foot"><a href="' . h(url('/index.php')) . '" data-i18n="menu.all">All restaurants</a>' . $guide . '<span class="brand brand-foot">' . site_logo_html() . site_brand_label() . '</span></footer>';
     } else {
         echo '</main>';
+        echo '<footer class="site-foot no-print">' . $guide . '</footer>';
         $user = current_user();
         if ($user && in_array($user['role'], ['system_admin', 'restaurant_admin'], true)) {
             echo '</div></div>';

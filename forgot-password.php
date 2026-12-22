@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $notice = config('env') === 'local'
         ? 'If an account uses that email, a reset link is ready and expires in one hour.'
-        : 'If an account uses that email, we sent a reset link. It expires in one hour.';
+        : 'If an account uses that email, we sent a reset link. It expires in one hour. Check the spam folder.';
     flash('info', $notice);
     redirect(url('/forgot-password.php'));
 }

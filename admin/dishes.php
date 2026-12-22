@@ -50,7 +50,7 @@ $byCategory = [];
 foreach ($dishStmt->fetchAll() as $dish) {
     $byCategory[(int) $dish['category_id']][] = $dish;
 }
-$symbol = (string) ($restaurant['currency_symbol'] ?: '$');
+$symbol = (string) ($restaurant['currency_symbol'] ?: '₡');
 $dishCapacity = menu_capacity($restaurant, 'dishes');
 
 render_header('Dishes', ['active' => 'dishes', 'i18n' => 'nav.dishes']);

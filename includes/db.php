@@ -51,6 +51,7 @@ function ensure_installed(): void
     ensure_restaurant_plans();
     ensure_site_settings();
     ensure_comments();
+    ensure_sent_emails();
     ensure_reviews();
     ensure_dish_reviews();
     ensure_menu_limits();
@@ -59,6 +60,7 @@ function ensure_installed(): void
     ensure_restaurant_customers();
     ensure_config_audit();
     ensure_social_links();
+    ensure_currency_default();
 }
 
 function ensure_social_links(): void
@@ -278,6 +280,11 @@ function ensure_suggestion_usage(): void
     );
 }
 
+function ensure_currency_default(): void
+{
+    db()->exec("ALTER TABLE restaurants MODIFY currency_symbol VARCHAR(8) NOT NULL DEFAULT '₡'");
+}
+
 function ensure_plan_dates(): void
 {
     $columns = db()->query('SHOW COLUMNS FROM restaurants')->fetchAll(PDO::FETCH_COLUMN);
@@ -346,6 +353,28 @@ function ensure_comments(): void
              FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE'
         );
     }
+}
+
+function ensure_sent_emails(): void
+{
+    db()->exec(
+        'CREATE TABLE IF NOT EXISTS sent_emails (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            sent_by INT UNSIGNED NULL,
+            from_email VARCHAR(190) NOT NULL,
+            from_name VARCHAR(120) NOT NULL,
+            to_email VARCHAR(190) NOT NULL,
+            bcc_recipients MEDIUMTEXT NOT NULL,
+            subject VARCHAR(190) NOT NULL,
+            body_text MEDIUMTEXT NOT NULL,
+            body_html MEDIUMTEXT NOT NULL,
+            status VARCHAR(20) NOT NULL,
+            recipient_count INT UNSIGNED NOT NULL,
+            sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY idx_sent_emails_sent (sent_at),
+            CONSTRAINT fk_sent_emails_user FOREIGN KEY (sent_by) REFERENCES users (id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
 }
 
 function ensure_site_settings(): void

@@ -121,7 +121,7 @@ render_header('Advertising', ['active' => 'ads', 'i18n' => 'nav.advertising']);
                 <p class="meta"><?= h((string) $ad['description']) ?></p>
               <?php endif; ?>
             </td>
-            <td><?= $ad['price'] === null ? '—' : h(money('$', $ad['price'])) ?></td>
+            <td><?= $ad['price'] === null ? '—' : h(money('₡', $ad['price'])) ?></td>
             <td><?= (int) $ad['is_active'] === 1 ? '<span class="badge badge-ok" data-i18n="ads.showing">Showing</span>' : '<span class="badge badge-off" data-i18n="status.hidden">Hidden</span>' ?></td>
             <td class="table-actions">
               <a class="btn btn-small btn-secondary" href="<?= h(url('/system/ad.php?id=' . (int) $ad['id'])) ?>" data-i18n="nav.edit">Edit</a>

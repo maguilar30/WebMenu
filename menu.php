@@ -6,7 +6,7 @@ require_once __DIR__ . '/includes/bootstrap.php';
 $context = menu_context(strtolower(trim((string) ($_GET['slug'] ?? ''))));
 $restaurant = $context['restaurant'];
 $sections = $context['sections'];
-$symbol = (string) ($restaurant['currency_symbol'] ?: '$');
+$symbol = (string) ($restaurant['currency_symbol'] ?: '₡');
 $accepts = restaurant_accepts_reviews($restaurant);
 $user = current_user();
 $canWrite = $accepts && user_can_write_review($user);

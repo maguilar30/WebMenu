@@ -25,7 +25,7 @@ $fields = static function (array $source) : array {
         'waze' => (string) ($source['social_waze'] ?? ''),
         'whatsapp' => (string) ($source['social_whatsapp'] ?? ''),
         'ubereats' => (string) ($source['social_ubereats'] ?? ''),
-        'currency_symbol' => (string) ($source['currency_symbol'] ?? '$'),
+        'currency_symbol' => (string) ($source['currency_symbol'] ?? '₡'),
         'primary_color' => (string) ($source['primary_color'] ?? '#9a3412'),
         'show_unavailable' => (int) ($source['show_unavailable'] ?? 1) === 1,
         'is_published' => (int) ($source['is_published'] ?? 1) === 1,
@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $form = [
         'name' => trim(strip_tags(post('name'))),
-        'slug' => strtolower(trim(post('slug'))),
+        'slug' => (string) $restaurant['slug'],
         'tagline' => trim(strip_tags(post('tagline'))),
         'tagline_es' => trim(strip_tags(post('tagline_es'))),
         'description' => trim((string) ($_POST['description'] ?? '')),
@@ -57,16 +57,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'show_unavailable' => post_bool('show_unavailable'),
         'is_published' => post_bool('is_published'),
     ];
-    if ($form['slug'] === '') {
-        $form['slug'] = slugify($form['name']);
-    }
     if ($form['name'] === '' || strlen($form['name']) > 160) {
         $errors['name'] = 'Enter the restaurant name (160 characters or fewer).';
-    }
-    if (!valid_slug($form['slug'])) {
-        $errors['slug'] = 'Use lowercase letters, numbers, and hyphens only.';
-    } elseif (slug_taken($form['slug'], $restaurantId)) {
-        $errors['slug'] = 'That public link is already used by another restaurant.';
     }
     if (strlen($form['tagline']) > 200) {
         $errors['tagline'] = 'Keep the tagline to 200 characters or fewer.';
@@ -98,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     if ($form['currency_symbol'] === '' || strlen($form['currency_symbol']) > 8) {
-        $errors['currency_symbol'] = 'Enter a symbol such as $ or €.';
+        $errors['currency_symbol'] = 'Enter a symbol such as ₡ or $.';
     }
     if (!valid_hex_color($form['primary_color'])) {
         $errors['primary_color'] = 'Choose a color.';
@@ -115,7 +107,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         $logo = $restaurant['logo_path'] ?? null;
-        $slugChanged = $form['slug'] !== (string) $restaurant['slug'];
         if ($uploaded !== null) {
             delete_upload(is_string($logo) ? $logo : null);
             $logo = $uploaded;
@@ -125,14 +116,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $stmt = db()->prepare(
             'UPDATE restaurants
-             SET name = ?, slug = ?, tagline = ?, tagline_es = ?, description = ?, description_es = ?, phone = ?, public_email = ?, address = ?, website = ?,
+             SET name = ?, tagline = ?, tagline_es = ?, description = ?, description_es = ?, phone = ?, public_email = ?, address = ?, website = ?,
                  social_facebook = ?, social_instagram = ?, social_tiktok = ?, social_waze = ?, social_whatsapp = ?, social_ubereats = ?,
                  currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, logo_path = ?, updated_by = ?
              WHERE id = ?'
         );
         $stmt->execute([
             $form['name'],
-            $form['slug'],
             $form['tagline'] !== '' ? $form['tagline'] : null,
             $form['tagline_es'] !== '' ? $form['tagline_es'] : null,
             $form['description'] !== '' ? $form['description'] : null,
@@ -157,9 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ]);
         record_config_change($restaurantId, 'branding', 'updated', $form['name']);
         current_user(true);
-        flash('success', $slugChanged
-            ? 'Branding saved. The public link changed, so print a new QR code.'
-            : 'Branding saved.');
+        flash('success', 'Branding saved.');
         redirect(url('/admin/branding.php'));
     }
 }
@@ -182,9 +170,9 @@ render_header('Branding', ['active' => 'branding', 'i18n' => 'nav.branding']);
     </div>
     <div>
       <label for="slug" data-i18n="brand.link">Public link</label>
-      <input id="slug" name="slug" required maxlength="80" value="<?= h($form['slug']) ?>"<?= invalid_attr($errors, 'slug') ?>>
-      <p class="help"><?= h(absolute_url(menu_path($form['slug'] !== '' ? $form['slug'] : 'your-restaurant'))) ?></p>
-      <?= field_error($errors, 'slug') ?>
+      <input id="slug" value="<?= h((string) $restaurant['slug']) ?>" maxlength="80" readonly>
+      <p class="help"><?= h(absolute_url(menu_path((string) $restaurant['slug']))) ?></p>
+      <p class="help" data-i18n="brand.linkLocked">Only a system administrator can change this link.</p>
     </div>
     <?php $openEs = !isset($errors['tagline']) && !isset($errors['description']) && (isset($errors['tagline_es']) || isset($errors['description_es'])); ?>
     <div class="wide lang-tabs" data-lang-tabs>

@@ -185,6 +185,11 @@ function flash(string $type, string $message, string $key = '', array $vars = []
     $_SESSION['flashes'][] = ['type' => $type, 'message' => $message, 'key' => $key, 'vars' => $vars];
 }
 
+function flash_mail_sent(): void
+{
+    flash('info', 'The email was sent. Check the spam folder.', 'flash.mailSent');
+}
+
 function pull_flashes(): array
 {
     $flashes = $_SESSION['flashes'] ?? [];
@@ -275,7 +280,7 @@ function validate_password(string $password): ?string
 
 function parse_price(string $raw): ?string
 {
-    $raw = trim(str_replace(['$', '€', '£', ' '], '', $raw));
+    $raw = trim(str_replace(['₡', '$', '€', '£', ' '], '', $raw));
     if ($raw === '') {
         return null;
     }
@@ -449,7 +454,7 @@ function i18n_message_key(string $message): ?string
         'Enter a waze.com address, or leave it blank.' => 'err.waze',
         'Enter a wa.me or whatsapp.com address, or leave it blank.' => 'err.whatsapp',
         'Enter an ubereats.com address, or leave it blank.' => 'err.ubereats',
-        'Enter a symbol such as $ or €.' => 'err.currency',
+        'Enter a symbol such as ₡ or $.' => 'err.currency',
         'Choose a color.' => 'err.color',
         'Choose Free, Basic, Advanced, or Premium.' => 'err.plan',
         'Enter the date this plan begins.' => 'err.planStarts',
@@ -484,7 +489,16 @@ function i18n_message_key(string $message): ?string
         'Your account is ready, but the welcome email could not be sent.' => 'flash.welcomeMailFailed',
         'The reset email could not be sent. Use a mailbox on this domain as the From address, or ask a system admin to set the password.' => 'flash.resetMailFailed',
         'If an account uses that email, a reset link is ready and expires in one hour.' => 'flash.resetLocal',
-        'If an account uses that email, we sent a reset link. It expires in one hour.' => 'flash.resetSent',
+        'If an account uses that email, we sent a reset link. It expires in one hour. Check the spam folder.' => 'flash.resetSent',
+        'The email was sent. Check the spam folder.' => 'flash.mailSent',
+        'Write a subject (160 characters or fewer).' => 'mail.subjectRequired',
+        'Write a message (4000 characters or fewer).' => 'mail.messageRequired',
+        'Choose who should receive this email.' => 'mail.chooseAudience',
+        'Choose a restaurant.' => 'mail.chooseRestaurant',
+        'Choose at least one restaurant admin.' => 'mail.chooseAdmins',
+        'That restaurant has no active admins.' => 'mail.noRestaurantAdmins',
+        'There are no active restaurant admins.' => 'mail.noAdmins',
+        'The email could not be sent.' => 'flash.mailFailed',
         'Your password is updated. Log in with the new one.' => 'flash.passwordResetLogin',
         'That advertisement was not found.' => 'flash.adMissing',
         'Advertisement saved.' => 'flash.adSaved',
@@ -501,6 +515,7 @@ function i18n_message_key(string $message): ?string
         'Restaurant deleted, including its menu and owner accounts.' => 'flash.restaurantDeleted',
         'Restaurant saved.' => 'flash.restaurantSaved',
         'Restaurant created.' => 'flash.restaurantCreated',
+        'The restaurant was created, but the email to the owner could not be sent.' => 'flash.ownerMailFailed',
         'Add a category before adding dishes.' => 'flash.needCategory',
         'That dish is not on this menu.' => 'flash.dishMissing',
         'That dish is unavailable.' => 'flash.dishUnavailable',

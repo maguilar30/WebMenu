@@ -17,6 +17,7 @@ DROP TABLE IF EXISTS change_log;
 DROP TABLE IF EXISTS dishes;
 DROP TABLE IF EXISTS categories;
 DROP TABLE IF EXISTS restaurant_customers;
+DROP TABLE IF EXISTS sent_emails;
 DROP TABLE IF EXISTS users;
 DROP TABLE IF EXISTS restaurants;
 
@@ -39,7 +40,7 @@ CREATE TABLE restaurants (
   social_waze VARCHAR(255) NULL,
   social_whatsapp VARCHAR(255) NULL,
   social_ubereats VARCHAR(255) NULL,
-  currency_symbol VARCHAR(8) NOT NULL DEFAULT '$',
+  currency_symbol VARCHAR(8) NOT NULL DEFAULT '₡',
   primary_color CHAR(7) NOT NULL DEFAULT '#9a3412',
   show_unavailable TINYINT(1) NOT NULL DEFAULT 1,
   is_published TINYINT(1) NOT NULL DEFAULT 1,
@@ -161,6 +162,23 @@ CREATE TABLE comments (
   KEY idx_comments_restaurant (restaurant_id, created_at),
   CONSTRAINT fk_comments_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
   CONSTRAINT fk_comments_replied_by FOREIGN KEY (replied_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE sent_emails (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  sent_by INT UNSIGNED NULL,
+  from_email VARCHAR(190) NOT NULL,
+  from_name VARCHAR(120) NOT NULL,
+  to_email VARCHAR(190) NOT NULL,
+  bcc_recipients MEDIUMTEXT NOT NULL,
+  subject VARCHAR(190) NOT NULL,
+  body_text MEDIUMTEXT NOT NULL,
+  body_html MEDIUMTEXT NOT NULL,
+  status VARCHAR(20) NOT NULL,
+  recipient_count INT UNSIGNED NOT NULL,
+  sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_sent_emails_sent (sent_at),
+  CONSTRAINT fk_sent_emails_user FOREIGN KEY (sent_by) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE login_attempts (

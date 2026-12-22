@@ -408,6 +408,49 @@
     });
   });
 
+  document.querySelectorAll("[data-owner-mail]").forEach(function (form) {
+    var sync = function () {
+      var chosen = form.querySelector("input[name='audience']:checked");
+      var audience = chosen ? chosen.value : "all";
+      form.querySelectorAll("[data-mail-panel]").forEach(function (panel) {
+        panel.hidden = panel.getAttribute("data-mail-panel") !== audience;
+      });
+      if (audience === "all") form.setAttribute("data-i18n-confirm", "mail.confirmAll");
+      else form.removeAttribute("data-i18n-confirm");
+    };
+    form.addEventListener("change", sync);
+    sync();
+  });
+
+  document.querySelectorAll("input[type='password']").forEach(function (input) {
+    if (input.closest(".password-field")) return;
+    var wrap = document.createElement("span");
+    wrap.className = "password-field";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "password-toggle";
+    button.setAttribute("data-i18n-aria", "auth.showPassword");
+    button.setAttribute("aria-label", "Show password");
+    button.innerHTML = '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
+      + '<path class="eye-open" d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12z"/>'
+      + '<circle class="eye-open" cx="12" cy="12" r="2.4"/>'
+      + '<path class="eye-shut" d="M4 5.5 20 18.5"/>'
+      + '<path class="eye-shut" d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12z"/>'
+      + '<circle class="eye-shut" cx="12" cy="12" r="2.4"/>'
+      + "</svg>";
+    wrap.appendChild(button);
+    button.addEventListener("click", function () {
+      var shown = input.type === "password";
+      input.type = shown ? "text" : "password";
+      button.classList.toggle("is-visible", shown);
+      button.setAttribute("data-i18n-aria", shown ? "auth.hidePassword" : "auth.showPassword");
+      if (window.WebMenuI18n) window.WebMenuI18n.apply(button);
+    });
+    if (window.WebMenuI18n) window.WebMenuI18n.apply(button);
+  });
+
   document.querySelectorAll("[data-preview]").forEach(function (input) {
     input.addEventListener("change", function () {
       var img = document.querySelector(input.getAttribute("data-preview"));

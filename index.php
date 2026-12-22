@@ -11,7 +11,8 @@ if (strlen($search) > 80) {
 $restaurants = published_restaurants($search);
 $ads = (!$user || $user['role'] === 'user') ? active_advertisements() : [];
 
-render_header('Restaurants', ['active' => 'restaurants', 'i18n' => 'nav.restaurants']);
+$directoryActive = $user && in_array($user['role'], ['system_admin', 'restaurant_admin'], true) ? 'directory' : 'restaurants';
+render_header('Restaurants', ['active' => $directoryActive, 'i18n' => 'nav.restaurants']);
 ?>
 <?php if (!$user || $user['role'] === 'user'): ?>
   <section class="hero<?= $ads ? '' : ' hero-solo' ?>">

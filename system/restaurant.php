@@ -5,6 +5,12 @@ require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
 require_role('system_admin');
 
+$localOwnerMail = null;
+if (!empty($_SESSION['local_owner_mail']) && is_array($_SESSION['local_owner_mail'])) {
+    $localOwnerMail = $_SESSION['local_owner_mail'];
+    unset($_SESSION['local_owner_mail']);
+}
+
 $id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
 $restaurant = $id > 0 ? find_restaurant($id) : null;
 if ($id > 0 && !$restaurant) {
@@ -26,7 +32,7 @@ $form = [
     'public_email' => (string) ($restaurant['public_email'] ?? ''),
     'address' => (string) ($restaurant['address'] ?? ''),
     'website' => (string) ($restaurant['website'] ?? ''),
-    'currency_symbol' => (string) ($restaurant['currency_symbol'] ?? '$'),
+    'currency_symbol' => (string) ($restaurant['currency_symbol'] ?? '₡'),
     'primary_color' => (string) ($restaurant['primary_color'] ?? '#9a3412'),
     'show_unavailable' => $restaurant ? (int) $restaurant['show_unavailable'] === 1 : true,
     'is_published' => $restaurant ? (int) $restaurant['is_published'] === 1 : true,
@@ -147,7 +153,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors['website'] = 'Enter a full http:// or https:// address, or leave it blank.';
         }
         if ($form['currency_symbol'] === '' || strlen($form['currency_symbol']) > 8) {
-            $errors['currency_symbol'] = 'Enter a symbol such as $ or €.';
+            $errors['currency_symbol'] = 'Enter a symbol such as ₡ or $.';
         }
         if (!valid_hex_color($form['primary_color'])) {
             $errors['primary_color'] = 'Choose a color.';
@@ -294,6 +300,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             record_config_change($savedId, 'restaurant', $restaurant ? 'updated' : 'created', $form['name']);
+            if (!$restaurant && $wantsOwner) {
+                $ownerMail = build_restaurant_owner_mail($form['owner_email'], $form['owner_name'], $form['name']);
+                if (config('env') === 'local' && $ownerMail !== null) {
+                    $_SESSION['local_owner_mail'] = [
+                        'to' => $ownerMail['to'],
+                        'subject' => $ownerMail['plain_subject'],
+                        'html' => $ownerMail['html'],
+                    ];
+                } elseif ($ownerMail === null || !send_restaurant_owner_email($form['owner_email'], $form['owner_name'], $form['name'])) {
+                    flash('info', 'The restaurant was created, but the email to the owner could not be sent.', 'flash.ownerMailFailed');
+                } else {
+                    flash_mail_sent();
+                }
+            }
             flash('success', $restaurant ? 'Restaurant saved.' : 'Restaurant created.');
             redirect(url('/system/restaurant.php?id=' . $savedId));
         }
@@ -315,6 +335,15 @@ render_header($restaurant ? 'Edit restaurant' : 'Add restaurant', ['active' => '
   <h1<?= $restaurant ? '' : ' data-i18n="restaurant.add"' ?>><?= $restaurant ? h((string) $restaurant['name']) : 'Add restaurant' ?></h1>
   <p data-i18n="restaurant.lead">Suspending a restaurant hides it from guests even if the owner has published the menu.</p>
 </div>
+
+<?php if (is_array($localOwnerMail) && isset($localOwnerMail['to'], $localOwnerMail['subject'], $localOwnerMail['html'])): ?>
+  <div class="alert alert-info" role="status">
+    <p data-i18n="restaurant.localOwnerMail">This copy is running locally, so the owner email is shown here instead of being sent.</p>
+    <p><strong data-i18n="auth.mailTo">To</strong>: <?= h((string) $localOwnerMail['to']) ?></p>
+    <p><strong data-i18n="auth.mailSubject">Subject</strong>: <?= h((string) $localOwnerMail['subject']) ?></p>
+    <iframe class="mail-frame" title="Owner email"<?= i18n_title('restaurant.ownerPreview') ?><?= i18n_aria('restaurant.ownerPreview') ?> srcdoc="<?= h((string) $localOwnerMail['html']) ?>"></iframe>
+  </div>
+<?php endif; ?>
 
 <form method="post" enctype="multipart/form-data" class="card stack">
   <?= csrf_field() ?>
