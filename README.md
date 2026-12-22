@@ -198,15 +198,19 @@ Reset links expire after one hour. A system admin can still set any user's passw
 
 `config/`, `includes/`, `sql/`, and `storage/` are blocked from the web. Session files are stored in `storage/sessions`, which is also blocked. Do not leave the local `config/app.php` (empty root password, `env` = `local`) on the public server.
 
-Changed files can be uploaded from this computer with `deploy/upload-webhostingpad.ps1`. That folder is not in git. Put the host, FTP user, password, and target folder in `deploy/environments.json`. The password can instead be the `WEBHOSTINGPAD_FTP_PASSWORD` environment variable.
+Changed files can be uploaded from this computer with `deploy/upload-webhostingpad.ps1`. That folder is not in git. Put the host, FTP user, password, and target folder for `development`, `staging`, and `production` in `deploy/environments.json`. The password can instead be the `WEBHOSTINGPAD_FTP_PASSWORD` environment variable.
 
 ```powershell
 .\deploy\upload-webhostingpad.ps1 -DryRun
+.\deploy\upload-webhostingpad.ps1 -Environment development
+.\deploy\upload-webhostingpad.ps1 -Environment staging
 .\deploy\upload-webhostingpad.ps1 -Environment production
 .\deploy\upload-webhostingpad.ps1 -Environment production -FtpUser "user@host.com" -RemoteDir "public_html/WebMenuBZ"
 ```
 
 `-DryRun` lists the files and does not connect. `-FtpUser` and `-RemoteDir` override the config for one run. The script always skips `config/app.php`, even if that path is removed from the exclude list, plus `storage/` and `uploads/`. Update `config/app.php` on the server by hand.
+
+A merge into `Development`, `Staging`, or `master` uploads only the files changed in that pull request to the matching WebHostingPad site. See [GitHub branches](#github-branches).
 
 ## GitHub branches
 
@@ -214,16 +218,26 @@ The repository is [maguilar30/WebMenu](https://github.com/maguilar30/WebMenu). `
 
 | Branch | How changes land | Approval |
 | --- | --- | --- |
-| `Development` | Pull request from a working branch | None. A developer can merge the pull request. |
-| `Staging` | Pull request from `Development` only | The repository owner must approve. |
-| `master` | Pull request | The repository owner must approve. |
+| `Development` | Pull request from a working branch | None. A developer can merge the pull request. The merge uploads the files changed in that pull request to WebHostingPad development and deletes the working branch. |
+| `Staging` | Pull request from `Development` only | The repository owner must approve. The `require-development` check must pass. The merge uploads the files changed in that pull request to WebHostingPad staging. |
+| `master` | Pull request from `Staging` only | The repository owner must approve. The `require-staging` check must pass. The merge uploads the files changed in that pull request to WebHostingPad production. |
 
 1. Branch from `Development`.
-2. Open a pull request into `Development` and merge it. No review is required.
-3. Open a pull request from `Development` into `Staging`. A check named `require-development` fails if the source branch is anything other than `Development`. The owner approves that pull request.
-4. Open a pull request into `master`. The owner approves that pull request.
+2. Open a pull request into `Development` and merge it. No review is required. That merge starts the **Deploy Development** workflow, which uploads only the files changed in that pull request to the WebHostingPad development site. A file deleted in the pull request is removed from that site. Changed files under `docs/` are uploaded with the rest of the pull request. `config/app.php`, `deploy/`, `storage/`, `uploads/`, `.github/`, `README.md`, and `.gitignore` stay off that upload. GitHub then deletes the working branch. `Development`, `Staging`, and `master` stay.
+3. Open a pull request from `Development` into `Staging`. A check named `require-development` fails if the source branch is anything other than `Development`. The owner approves that pull request. That merge starts the **Deploy Staging** workflow, which uploads only the files changed in that pull request to the WebHostingPad staging site. The same skip list as Development applies, and `docs/` is uploaded.
+4. Open a pull request from `Staging` into `master`. A check named `require-staging` fails if the source branch is anything other than `Staging`. The owner approves that pull request. That merge starts the **Deploy Production** workflow, which uploads only the files changed in that pull request to the WebHostingPad production site. The same skip list as Development applies, and `docs/` is uploaded.
 
-`.github/CODEOWNERS` names the owner as the required reviewer for `Staging` and `master`. GitHub does not let a pull request author approve their own pull request, so a developer pull request into those branches waits for the owner.
+`.github/CODEOWNERS` names the owner as the required reviewer for `Staging` and `master`. A developer pull request into those branches waits for the owner. The owner can merge their own Staging and master pull requests with the repository bypass that applies to pull requests. Direct commits to those branches remain blocked.
+
+The FTP host, user, password, and folder for each site live in GitHub Actions secrets. Those values stay in GitHub.
+
+| Site | Secrets |
+| --- | --- |
+| Development | `WEBHOSTINGPAD_DEV_FTP_HOST`, `WEBHOSTINGPAD_DEV_FTP_PORT`, `WEBHOSTINGPAD_DEV_FTP_USER`, `WEBHOSTINGPAD_DEV_FTP_PASSWORD`, `WEBHOSTINGPAD_DEV_FTP_REMOTE_DIR` |
+| Staging | `WEBHOSTINGPAD_STAGING_FTP_HOST`, `WEBHOSTINGPAD_STAGING_FTP_PORT`, `WEBHOSTINGPAD_STAGING_FTP_USER`, `WEBHOSTINGPAD_STAGING_FTP_PASSWORD`, `WEBHOSTINGPAD_STAGING_FTP_REMOTE_DIR` |
+| Production | `WEBHOSTINGPAD_PROD_FTP_HOST`, `WEBHOSTINGPAD_PROD_FTP_PORT`, `WEBHOSTINGPAD_PROD_FTP_USER`, `WEBHOSTINGPAD_PROD_FTP_PASSWORD`, `WEBHOSTINGPAD_PROD_FTP_REMOTE_DIR` |
+
+Each workflow can also be started by hand from the Actions tab. A manual run uploads the files changed in the latest commit on that branch.
 
 ## Layout
 
@@ -240,5 +254,5 @@ The repository is [maguilar30/WebMenu](https://github.com/maguilar30/WebMenu). `
 | `favicon.ico` | Icon shown in the browser tab |
 | `assets/` | CSS and JavaScript, including the language menu |
 | `docs/` | Owner and guest guide, architecture notes, and the visual flowchart |
-| `.github/` | Code owners and the Staging source-branch check |
+| `.github/` | Code owners, branch source checks, the Development, Staging, and production uploads of pull request files, and deletion of a working branch after it merges into `Development` |
 | `deploy/` | Local WebhostingPad upload script and FTP settings. Not in git. |
