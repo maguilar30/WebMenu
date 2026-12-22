@@ -1,0 +1,20 @@
+name: Staging source branch
+
+on:
+  pull_request:
+    branches:
+      - Staging
+
+jobs:
+  require-development:
+    name: require-development
+    runs-on: ubuntu-latest
+    steps:
+      - name: Allow only Development into Staging
+        run: |
+          echo "Pull request source branch: ${{ github.head_ref }}"
+          if [ "${{ github.head_ref }}" != "Development" ]; then
+            echo "Staging accepts pull requests only from the Development branch."
+            exit 1
+          fi
+          echo "Source branch is Development."
