@@ -4,6 +4,8 @@ WebMenu is a multi-restaurant menu site. Each restaurant is its own tenant: its 
 
 The app is plain PHP 8.2 or newer (including PHP 8.5) and MySQL or MariaDB. It has no framework. It runs locally on XAMPP and on shared hosting such as WebhostingPad.
 
+Restaurant owners and guests can open **Guide** in the footer of every page (`guide.php`). The same walkthrough is in [docs/guide.md](docs/guide.md). It shows how an owner sets up branding, categories, dishes, and the table QR code, and how a guest finds a menu, shares a dish, writes a review, and sends a comment. The pictures are of the sample restaurant Harbor & Rye. On the page they follow the language menu: Spanish pictures in Spanish, English pictures in English.
+
 ## Who can sign in
 
 | Role | What they can do |
@@ -106,7 +108,7 @@ Restaurant admin:
 - On Advanced and Premium: dashboards for restaurant reviews and dish reviews
 - **Suggest** beside a category or dish name, on both language tabs. It asks OpenAI for an English and Spanish name and description and fills those fields. Nothing is saved until the owner saves the form. Set `ai.api_key` in `config/app.php` on that server. Leave the key empty and Suggest explains that it is missing. The button is hidden when that restaurant's daily limit is 0. On the category and dish pages, when Suggest is shown, a line reads how many suggestions were used today out of the number allowed, such as 2 of 30. If the category has no suggestion cap, the line shows only how many were used today. The number updates after each request. The limit is the number on the restaurant, or, when that field is blank, the number for its category under **Limits**. The count is shared by the restaurant and starts again the next day.
 
-The admin sidebar shows an icon beside each item and lists the items A–Z in the language currently selected. **View menu** opens that restaurant's public menu in a new tab. A system admin sees **Public directory** in the same list.
+The admin sidebar shows an icon beside each item. A restaurant owner sees Dashboard, Branding, Categories, Dishes, QR code, Comments, Reviews, Dish reviews, Change log, and View menu. Reviews and Dish reviews appear only on Advanced and Premium. **View menu** opens that restaurant's public menu in a new tab. A system admin sees Overview, Public directory, Restaurants, Users, Email owners, Limits, Advertising, Comments, Reviews, Dish reviews, and Change log.
 
 System admin:
 
@@ -115,6 +117,7 @@ System admin:
 - Menu limits, under **Limits**, set the category defaults for categories, dishes, and suggestions per day. A blank category or dish field means no limit. Suggestions per day start at 30, and **No limit** removes that cap. The category and dish defaults are Free 1 category and 5 dishes, Basic 3 and 15, Advanced 5 categories and no dish limit, and Premium no limit.
 - The site logo and the name shown next to it. Leave the name blank to keep WebMenu. The name can be up to 40 characters. On the same page, after the name: the site social links, then phone, address, email, and website. Empty social and contact fields are hidden on the homepage.
 - Create users and set or reset any password. The user list filters by name, email, and role as soon as the field changes, and shows the restaurants a customer belongs to.
+- Email active restaurant admins from **Email owners**. See [Email](#email).
 - Choose the restaurants a registered customer belongs to
 - A change log for every restaurant, with the same filters plus the restaurant
 - Homepage ads: image, title, description, optional price, show or hide, order, edit, and delete. The list filters by title, description, whether the ad is in the carousel, and whether it has a price, as soon as a field changes.
@@ -161,10 +164,14 @@ Harbor & Rye is at `/m/harbor-and-rye`. Mesa Verde is at `/m/mesa-verde`.
 
 ## Email
 
-Welcome, password-reset, and comment-reply messages use the site name and logo. Spanish comes first and English follows. A welcome sent from a restaurant's registration link also names that restaurant and shows its logo when one is on file. If the restaurant has no logo, the message shows the restaurant's initial. A registration that is not tied to a restaurant has no restaurant block. A reply to a restaurant comment uses that restaurant's name, and its logo when one is on file.
+Welcome, password-reset, comment-reply, and new-owner messages use the site name and logo. Spanish comes first and English follows. When a system admin creates a restaurant and adds an owner, that owner receives the restaurant name, the owner admin page, the username, and a reminder to change the temporary password from Forgot password on the login page. A welcome sent from a restaurant's registration link also names that restaurant and shows its logo when one is on file. If the restaurant has no logo, the message shows the restaurant's initial. A registration that is not tied to a restaurant has no restaurant block. A reply to a restaurant comment uses that restaurant's name, and its logo when one is on file.
 
-- With `env` set to `local`, mail is not sent. After registration, the next page shows the welcome message. On the forgot-password page, a matching account shows the reset message and a button that opens the reset link. A comment reply is shown on the comments page.
-- With `env` set to `production`, the app sends these messages with PHP `mail()`. Set `mail.from_email` to a real mailbox on the hosted domain (the envelope sender is that address). If the welcome message cannot be sent, the account is still created and the page says so. If the reset message cannot be sent, the reset is cancelled and the page asks you to fix the From address or have a system admin set the password. If a comment reply cannot be sent, the comment stays unanswered.
+**Email owners** is a system admin page. It sends one message to every active restaurant admin, to the active admins of one restaurant, or to people chosen one by one. Disabled admins are left out. Sending to everyone asks for confirmation. The From address is typed on that page and kept for the next message. Use a mailbox on the site's domain. That same address is the To address. The owners are blind copies, so they do not see each other. The message is sent as written, with the site name and logo. After a real send, the page says the email went out and to check the spam folder.
+
+Each of those messages is stored in `sent_emails`: who sent it, the From name and address, the To address, every blind copy, the subject, the plain text, the HTML, how many people were copied, the status, and the time. The page lists the latest 50. A local copy is stored as a local preview. On the hosted site a successful send is stored as sent, and a rejected one as not sent.
+
+- With `env` set to `local`, mail is not sent. After registration, the next page shows the welcome message. On the forgot-password page, a matching account shows the reset message and a button that opens the reset link. A comment reply is shown on the comments page. **Email owners** shows the message on the page instead of sending it.
+- With `env` set to `production`, the app sends these messages with PHP `mail()`. Set `mail.from_email` to a real mailbox on the hosted domain (the envelope sender is that address). **Email owners** uses the From address saved on that page, not `mail.from_email`. If the welcome message cannot be sent, the account is still created and the page says so. If the reset message cannot be sent, the reset is cancelled and the page asks you to fix the From address or have a system admin set the password. If a comment reply cannot be sent, the comment stays unanswered. A password reset, a welcome, and a comment reply also say to check the spam folder when the message is sent.
 
 Reset links expire after one hour. A system admin can still set any user's password directly.
 
@@ -203,10 +210,10 @@ Changed files can be uploaded from this computer with `deploy/upload-webhostingp
 
 | Path | Purpose |
 | --- | --- |
-| `index.php`, `menu.php`, `reviews.php`, `contact.php` | Public directory, a restaurant menu, that restaurant's reviews, and the site contact page |
+| `index.php`, `menu.php`, `reviews.php`, `contact.php`, `guide.php` | Public directory, a restaurant menu, that restaurant's reviews, the site contact page, and the owner and guest guide |
 | `login.php`, `register.php`, `account.php`, `forgot-password.php`, `reset-password.php` | Accounts |
 | `admin/` | Restaurant admin, including the change log, comments, and the review dashboards |
-| `system/` | System admin, including ads, menu limits, the change log, comments, and the review dashboards |
+| `system/` | System admin, including ads, menu limits, email to restaurant admins, the change log, comments, and the review dashboards |
 | `includes/` | Database, auth, uploads, and page layout |
 | `config/app.php` | Environment, database, mail, and the OpenAI key. Updated on the server by hand. |
 | `sql/schema.sql` | Fresh database and demo data |
