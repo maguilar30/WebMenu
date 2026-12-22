@@ -1,0 +1,44 @@
+name: Delete merged Development branch
+
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - Development
+
+permissions:
+  contents: write
+
+jobs:
+  delete-merged-branch:
+    name: delete-merged-branch
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete the working branch after it lands on Development
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+
+          if [ "${HEAD_REPO}" != "${GITHUB_REPOSITORY}" ]; then
+            echo "The pull request came from another repository. The branch stays."
+            exit 0
+          fi
+
+          case "${HEAD_REF}" in
+            Development|Staging|master)
+              echo "Protected branch ${HEAD_REF} stays."
+              exit 0
+              ;;
+          esac
+
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${HEAD_REF}" >/dev/null 2>&1; then
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${HEAD_REF}"
+            echo "Deleted ${HEAD_REF}."
+          else
+            echo "${HEAD_REF} is already gone."
+          fi
