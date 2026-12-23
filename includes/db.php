@@ -61,6 +61,7 @@ function ensure_installed(): void
     ensure_config_audit();
     ensure_social_links();
     ensure_currency_default();
+    ensure_import_enabled();
 }
 
 function ensure_social_links(): void
@@ -385,4 +386,14 @@ function ensure_site_settings(): void
             setting_value VARCHAR(255) NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
+}
+
+function ensure_import_enabled(): void
+{
+    $columns = db()->query('SHOW COLUMNS FROM restaurants')->fetchAll(PDO::FETCH_COLUMN);
+    if (in_array('import_enabled', $columns, true)) {
+        return;
+    }
+    db()->exec('ALTER TABLE restaurants ADD COLUMN import_enabled TINYINT(1) NOT NULL DEFAULT 0 AFTER suggestion_limit');
+    db()->exec("UPDATE restaurants SET import_enabled = 1 WHERE plan = 'premium'");
 }

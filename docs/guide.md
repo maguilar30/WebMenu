@@ -18,12 +18,13 @@ The owner menu is:
 2. Branding
 3. Categories
 4. Dishes
-5. QR code
-6. Comments
-7. Reviews
-8. Dish reviews
-9. Change log
-10. View menu
+5. Import menu, when a system administrator has turned it on
+6. QR code
+7. Comments
+8. Reviews
+9. Dish reviews
+10. Change log
+11. View menu
 
 **Reviews** and **Dish reviews** appear only when the plan is Advanced or Premium. **View menu** opens the public menu in a new tab.
 
@@ -87,6 +88,10 @@ The photo, price, and availability stay the same in both languages. **Mark unava
 ![Dishes](images/en/13-dishes.png)
 
 The dish limit works like the category limit. Harbor has no dish limit, so **Add a dish** stays available. When a limit is reached, dishes already saved can still be edited.
+
+### Import a menu file
+
+**Import menu** reads a PDF, Word, text, CSV, spreadsheet, or photo. It asks for English and Spanish names and descriptions, then shows a review list. Uncheck anything you do not want, edit the words, and choose a category for each dish. Saving creates new categories and dishes. A dish can go into a category that already exists or into a new one. Existing items are not overwritten. A blank price is saved as 0.00. The same daily suggestion limit used by Suggest applies. A system administrator turns this on or off for the restaurant. Premium restaurants start with it on. Other restaurants start with it off. The side list shows Import menu only when it is on.
 
 **Suggest** on the dish form works the same way as on a category: it fills both languages, and the owner saves when the words are right.
 

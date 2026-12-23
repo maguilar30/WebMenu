@@ -288,6 +288,8 @@ function parse_price(string $raw): ?string
         $raw = str_replace(',', '', $raw);
     } elseif (str_contains($raw, ',')) {
         $raw = str_replace(',', '.', $raw);
+    } elseif (preg_match('/^\d{1,3}(?:\.\d{3})+$/', $raw) === 1) {
+        $raw = str_replace('.', '', $raw);
     }
     if (preg_match('/^\d+(\.\d{1,2})?$/', $raw) !== 1) {
         return null;
@@ -483,6 +485,20 @@ function i18n_message_key(string $message): ?string
         'That image is too large. Use one under 8000 pixels on each side.' => 'err.uploadPixels',
         'The upload folder could not be created.' => 'err.uploadCreate',
         'The image could not be saved.' => 'err.uploadSave',
+        'Choose a menu file to import.' => 'import.chooseFile',
+        'Use a PDF, Word, text, CSV, spreadsheet, or image file.' => 'import.badType',
+        'Use a file up to 8 MB.' => 'import.badSize',
+        'The menu file could not be read. Try another file.' => 'import.unreadable',
+        'No menu text could be read from that file. Try a photo or a text PDF.' => 'import.emptyFile',
+        'No menu items were found in that file.' => 'import.noItems',
+        'The import could not be created. Try again.' => 'import.failed',
+        'Review the imported menu before saving.' => 'import.needReview',
+        'The import could not be saved. Try again.' => 'import.saveFailed',
+        'Check the highlighted fields and try again.' => 'import.checkFields',
+        'Menu import is turned off for this restaurant.' => 'import.disabled',
+        'Add an OpenAI API key before using suggestions.' => 'suggest.noKey',
+        'The OpenAI account has no credits left. Add credits and try again.' => 'suggest.billing',
+        'Too many suggestions today. Try again tomorrow.' => 'suggest.limited',
         'Account details saved.' => 'flash.savedAccount',
         'Password updated.' => 'flash.passwordUpdated',
         'Your account is ready. You can browse every published menu.' => 'flash.registered',
@@ -545,6 +561,17 @@ function i18n_for_message(string $message): string
 {
     if (preg_match('/^That file is larger than this server\'s upload limit \((.+)\)\. Use a smaller image, or raise that limit to at least 8M\.$/', $message, $match) === 1) {
         return i18n('err.uploadLimit', ['vars' => ['limit' => $match[1]]]);
+    }
+    if (preg_match('/^That file is larger than this server\'s upload limit \((.+)\)\. Use a smaller file, or raise that limit to at least 8M\.$/', $message, $match) === 1) {
+        return i18n('err.uploadLimit', ['vars' => ['limit' => $match[1]]]);
+    }
+    if (preg_match('/^Imported (\d+) categories and (\d+) dishes\.(?: Skipped (\d+) duplicate dishes and (\d+) items over the limit\.)?$/', $message, $match) === 1) {
+        return i18n('flash.importSaved', ['vars' => [
+            'categories' => $match[1],
+            'dishes' => $match[2],
+            'duplicates' => $match[3] ?? '0',
+            'limits' => $match[4] ?? '0',
+        ]]);
     }
     $key = i18n_message_key($message);
     return $key === null ? '' : i18n($key);
@@ -648,6 +675,17 @@ function restaurant_public_state(array $restaurant): string
 function restaurant_accepts_reviews(array $restaurant): bool
 {
     return in_array(restaurant_plan(isset($restaurant['plan']) ? (string) $restaurant['plan'] : null), ['advanced', 'premium'], true);
+}
+
+function restaurant_import_enabled(array $restaurant): bool
+{
+    if (array_key_exists('import_enabled', $restaurant)) {
+        return (int) $restaurant['import_enabled'] === 1;
+    }
+    if (array_key_exists('restaurant_import_enabled', $restaurant)) {
+        return (int) $restaurant['restaurant_import_enabled'] === 1;
+    }
+    return restaurant_plan(isset($restaurant['plan']) ? (string) $restaurant['plan'] : null) === 'premium';
 }
 
 function parse_menu_cap(string $raw, bool $unlimited): array

@@ -45,6 +45,7 @@ $form = [
     'dish_limit_mode' => in_array((string) ($restaurant['dish_limit_mode'] ?? 'plan'), ['plan', 'custom', 'unlimited'], true) ? (string) $restaurant['dish_limit_mode'] : 'plan',
     'dish_limit' => isset($restaurant['dish_limit']) && $restaurant['dish_limit'] !== null ? (string) (int) $restaurant['dish_limit'] : '',
     'suggestion_limit' => isset($restaurant['suggestion_limit']) && $restaurant['suggestion_limit'] !== null ? (string) (int) $restaurant['suggestion_limit'] : '',
+    'import_enabled' => $restaurant ? (int) ($restaurant['import_enabled'] ?? 0) === 1 : false,
     'owner_name' => '',
     'owner_email' => '',
 ];
@@ -113,6 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $form['dish_limit_mode'] = post('dish_limit_mode');
         $form['dish_limit'] = trim(post('dish_limit'));
         $form['suggestion_limit'] = trim(post('suggestion_limit'));
+        $form['import_enabled'] = post_bool('import_enabled');
         $form['owner_name'] = trim(strip_tags(post('owner_name')));
         $form['owner_email'] = normalize_email(post('owner_email'));
         $ownerPassword = (string) ($_POST['owner_password'] ?? '');
@@ -242,6 +244,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $form['dish_limit_mode'],
                 $form['dish_limit_mode'] === 'custom' ? (int) $form['dish_limit'] : null,
                 $suggestionLimit,
+                $form['import_enabled'] ? 1 : 0,
                 $form['plan_starts_on'],
                 $form['plan_ends_on'],
                 actor_id(),
@@ -252,7 +255,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                      SET name = ?, slug = ?, tagline = ?, tagline_es = ?, description = ?, description_es = ?, phone = ?, public_email = ?, address = ?, website = ?,
                          currency_symbol = ?, primary_color = ?, show_unavailable = ?, is_published = ?, is_active = ?, plan = ?,
                          category_limit_mode = ?, category_limit = ?, dish_limit_mode = ?, dish_limit = ?, suggestion_limit = ?,
-                         plan_starts_on = ?, plan_ends_on = ?, updated_by = ?
+                         import_enabled = ?, plan_starts_on = ?, plan_ends_on = ?, updated_by = ?
                      WHERE id = ?'
                 );
                 $values[] = (int) $restaurant['id'];
@@ -264,8 +267,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     $stmt = $pdo->prepare(
                         'INSERT INTO restaurants
-                         (name, slug, tagline, tagline_es, description, description_es, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active, plan, category_limit_mode, category_limit, dish_limit_mode, dish_limit, suggestion_limit, plan_starts_on, plan_ends_on, updated_by)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                         (name, slug, tagline, tagline_es, description, description_es, phone, public_email, address, website, currency_symbol, primary_color, show_unavailable, is_published, is_active, plan, category_limit_mode, category_limit, dish_limit_mode, dish_limit, suggestion_limit, import_enabled, plan_starts_on, plan_ends_on, updated_by)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                     );
                     $stmt->execute($values);
                     $savedId = (int) $pdo->lastInsertId();
@@ -469,6 +472,11 @@ render_header($restaurant ? 'Edit restaurant' : 'Add restaurant', ['active' => '
       <p class="help" data-i18n="limits.suggestionBlank">Leave blank to use the category limit.</p>
       <?= field_error($errors, 'suggestion_limit') ?>
     </div>
+    <div class="checkline wide">
+      <input id="import_enabled" name="import_enabled" type="checkbox" value="1"<?= checked((bool) $form['import_enabled']) ?><?= $restaurant ? '' : ' data-import-default' ?>>
+      <label for="import_enabled" data-i18n="restaurant.importEnabled">Enable menu import</label>
+    </div>
+    <p class="help" data-i18n="restaurant.importHelp">Premium restaurants start with menu import on. Other restaurants start with it off. The owner sees Import menu only when this is on.</p>
     <div class="checkline">
       <input id="show_unavailable" name="show_unavailable" type="checkbox" value="1"<?= checked((bool) $form['show_unavailable']) ?>>
       <label for="show_unavailable" data-i18n="restaurant.showOff">Show unavailable dishes</label>
@@ -520,6 +528,18 @@ render_header($restaurant ? 'Edit restaurant' : 'Add restaurant', ['active' => '
     <a class="btn btn-secondary" href="<?= h(url('/system/restaurants.php')) ?>" data-i18n="nav.back">Back</a>
   </div>
 </form>
+<?php if (!$restaurant): ?>
+<script>
+(function () {
+  var plan = document.getElementById("plan");
+  var flag = document.getElementById("import_enabled");
+  if (!plan || !flag || !flag.hasAttribute("data-import-default")) return;
+  plan.addEventListener("change", function () {
+    flag.checked = plan.value === "premium";
+  });
+})();
+</script>
+<?php endif; ?>
 
 <?php if ($restaurant): ?>
   <section class="card stack">

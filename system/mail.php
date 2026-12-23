@@ -167,7 +167,7 @@ render_header('Email owners', ['active' => 'email', 'i18n' => 'nav.mailOwners'])
   </div>
 <?php endif; ?>
 
-<form method="post" class="card stack" data-owner-mail>
+<form method="post" class="card stack" data-owner-mail data-loader="mail.sending">
   <?= csrf_field() ?>
   <fieldset class="stack">
     <legend data-i18n="mail.who">Who receives it</legend>

@@ -204,7 +204,7 @@ render_header('Comments', ['active' => 'comments', 'i18n' => 'nav.comments']);
           <summary<?= i18n_aria('comments.reply') ?> aria-label="Reply">
             <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg>
           </summary>
-          <form method="post" class="stack">
+          <form method="post" class="stack" data-loader="comments.sending">
             <?= csrf_field() ?>
             <input type="hidden" name="comment_id" value="<?= (int) $comment['id'] ?>">
             <div>

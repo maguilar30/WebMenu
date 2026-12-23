@@ -380,6 +380,7 @@
       var category = form.querySelector("[name='category_id']");
       if (category) body.set("category_id", category.value);
       button.disabled = true;
+      setButtonLoading(button, true);
       showNote("suggest.working");
       fetch(form.getAttribute("data-suggest-url") || "", {
         method: "POST",
@@ -404,8 +405,102 @@
         showNote("suggest.failed");
       }).then(function () {
         button.disabled = false;
+        setButtonLoading(button, false);
       });
     });
+  });
+
+  function loaderText(key) {
+    if (window.WebMenuI18n && key) {
+      var translated = window.WebMenuI18n.t(key);
+      if (translated) return translated;
+    }
+    return window.WebMenuI18n ? window.WebMenuI18n.t("loader.working") || "Working…" : "Working…";
+  }
+
+  function setButtonLoading(button, on) {
+    if (!button) return;
+    button.classList.toggle("is-loading", on);
+    var spinner = button.querySelector(".spinner-inline");
+    if (on && !spinner) {
+      spinner = document.createElement("span");
+      spinner.className = "spinner-inline";
+      spinner.setAttribute("aria-hidden", "true");
+      button.insertBefore(spinner, button.firstChild);
+    } else if (!on && spinner) {
+      spinner.remove();
+    }
+  }
+
+  function pageLoader() {
+    var overlay = document.querySelector("[data-page-loader]");
+    if (overlay) return overlay;
+    overlay = document.createElement("div");
+    overlay.className = "page-loader";
+    overlay.setAttribute("data-page-loader", "");
+    overlay.setAttribute("role", "status");
+    overlay.setAttribute("aria-live", "polite");
+    overlay.hidden = true;
+    overlay.innerHTML = '<div class="page-loader-card"><span class="spinner" aria-hidden="true"></span><p class="page-loader-text"></p></div>';
+    document.body.appendChild(overlay);
+    return overlay;
+  }
+
+  function showLoader(key) {
+    var overlay = pageLoader();
+    var text = overlay.querySelector(".page-loader-text");
+    if (text) {
+      text.setAttribute("data-i18n", key || "loader.working");
+      text.textContent = loaderText(key || "loader.working");
+    }
+    overlay.hidden = false;
+    document.body.setAttribute("aria-busy", "true");
+  }
+
+  function hideLoader() {
+    var overlay = document.querySelector("[data-page-loader]");
+    if (overlay) overlay.hidden = true;
+    document.body.removeAttribute("aria-busy");
+    document.querySelectorAll("form[data-loading]").forEach(function (form) {
+      form.removeAttribute("data-loading");
+      form.querySelectorAll("button[type='submit'], input[type='submit']").forEach(function (button) {
+        button.disabled = false;
+        setButtonLoading(button, false);
+      });
+    });
+  }
+
+  function formLoaderKey(form) {
+    var marked = form.getAttribute("data-loader");
+    if (marked) return marked;
+    var files = form.querySelectorAll("input[type='file']");
+    for (var i = 0; i < files.length; i++) {
+      if (files[i].files && files[i].files.length) return "action.uploading";
+    }
+    return "";
+  }
+
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!form || form.nodeName !== "FORM" || event.defaultPrevented) return;
+    if (form.getAttribute("data-loading") === "1") {
+      event.preventDefault();
+      return;
+    }
+    var key = formLoaderKey(form);
+    if (!key) return;
+    form.setAttribute("data-loading", "1");
+    showLoader(key);
+    window.setTimeout(function () {
+      form.querySelectorAll("button[type='submit'], input[type='submit']").forEach(function (button) {
+        button.disabled = true;
+        setButtonLoading(button, true);
+      });
+    }, 0);
+  });
+
+  window.addEventListener("pageshow", function () {
+    hideLoader();
   });
 
   document.querySelectorAll("[data-owner-mail]").forEach(function (form) {

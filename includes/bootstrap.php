@@ -29,6 +29,7 @@ require_once APP_ROOT . '/includes/mail.php';
 require_once APP_ROOT . '/includes/ai.php';
 require_once APP_ROOT . '/includes/data.php';
 require_once APP_ROOT . '/includes/uploads.php';
+require_once APP_ROOT . '/includes/menu_import.php';
 require_once APP_ROOT . '/includes/layout.php';
 
 date_default_timezone_set('UTC');
