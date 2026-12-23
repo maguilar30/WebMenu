@@ -73,7 +73,7 @@ function render_local_welcome(): void
 
 function brand_mark(): string
 {
-    return '<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M8 11h16M8 16h16M8 21h10" stroke="#f4efe6" stroke-width="2" stroke-linecap="round"/></svg>';
+    return '<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M8 11h16M8 16h16M8 21h10" stroke="#f4efe6" stroke-width="1.8" stroke-linecap="round"/></svg>';
 }
 
 function site_logo_html(): string
@@ -122,7 +122,7 @@ function render_header(string $title, array $options = []): void
     echo '<link rel="icon" href="' . h(asset('favicon.ico')) . '">';
     echo '<link rel="preconnect" href="https://fonts.googleapis.com">';
     echo '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>';
-    echo '<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,650&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">';
+    echo '<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,560;0,9..144,650;1,9..144,500&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">';
     echo '<link rel="stylesheet" href="' . h(asset('assets/css/app.css')) . '">';
     $og = $options['og'] ?? null;
     if (is_array($og) && !empty($og['url'])) {
