@@ -513,9 +513,57 @@ legend { font-family: var(--serif); padding: 0 0.3rem; }
 .btn-secondary { background: white; border-color: #d9cdbd; color: var(--ink); }
 .btn-danger { background: white; color: var(--danger); border-color: #e7c1c1; }
 .btn-small { padding: 0.35rem 0.7rem; font-size: 0.92rem; }
+.btn:disabled, .btn.is-loading { opacity: 0.78; cursor: wait; }
+.btn.is-loading { pointer-events: none; }
+.spinner, .spinner-inline {
+  display: inline-block;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex: 0 0 auto;
+}
+.btn-secondary .spinner-inline, .btn-small .spinner-inline {
+  border-color: rgba(34, 28, 22, 0.18);
+  border-top-color: var(--accent);
+}
+.page-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(36, 28, 23, 0.42);
+}
+.page-loader-card {
+  display: grid;
+  justify-items: center;
+  gap: 0.85rem;
+  min-width: min(18rem, 100%);
+  padding: 1.35rem 1.5rem;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  text-align: center;
+}
+.page-loader .spinner {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-width: 3px;
+  border-color: var(--paper-deep);
+  border-top-color: var(--accent);
+}
+.page-loader-text { color: var(--muted); }
+@keyframes spin { to { transform: rotate(360deg); } }
 .suggest-name { display: flex; gap: 0.5rem; align-items: center; }
 .suggest-name input { flex: 1; min-width: 0; }
 .suggest-note { margin: 0.35rem 0 0; }
+.import-category, .import-dish { margin-top: 1rem; }
+.import-dish textarea { min-height: 4.5rem; }
 
 .table-wrap { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; }
@@ -851,4 +899,5 @@ legend { font-family: var(--serif); padding: 0 0.3rem; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
+  .spinner, .spinner-inline { animation: none; }
 }

@@ -31,14 +31,14 @@ Browser
     -> Page script (index.php, menu.php, admin/*.php, system/*.php, ...)
       -> includes/bootstrap.php
         -> config/app.php
-        -> includes/helpers.php, db.php, auth.php, mail.php, ai.php, data.php, uploads.php, layout.php
+        -> includes/helpers.php, db.php, auth.php, mail.php, ai.php, data.php, uploads.php, menu_import.php, layout.php
         -> start_session()
         -> ensure_installed()
       -> Page logic (GET render / POST mutate)
         -> MySQL
         -> uploads/
         -> PHP mail() or local preview
-        -> OpenAI (Suggest only)
+        -> OpenAI (Suggest and menu import)
       -> includes/layout.php render_header() / render_footer()
         -> assets/css/app.css
         -> assets/js/i18n.js, assets/js/app.js
@@ -53,7 +53,7 @@ Every page starts with `require_once` of `includes/bootstrap.php`. That file:
 5. Sets UTC, security headers, and `Cache-Control: no-store`.
 6. Calls `start_session()` (`includes/auth.php`) and `ensure_installed()` (`includes/db.php`).
 
-`ensure_installed()` confirms the `users` table exists, then runs schema guards that add missing columns and tables on an existing database: translations, plans, site settings, comments, sent emails, reviews, dish reviews, menu limits, suggestion usage, plan dates, restaurant customers, change log, social links, and currency default.
+`ensure_installed()` confirms the `users` table exists, then runs schema guards that add missing columns and tables on an existing database: translations, plans, site settings, comments, sent emails, reviews, dish reviews, menu limits, suggestion usage, plan dates, restaurant customers, change log, social links, currency default, and menu import.
 
 Protected folders `config/`, `includes/`, `sql/`, and `storage/` are blocked by `.htaccess`. Sessions live in `storage/sessions`. Uploaded images live in `uploads/`.
 
@@ -79,7 +79,7 @@ Every request follows the same pipeline:
 8. Data methods in `includes/data.php` read or write MySQL. Uploads go through `optional_upload()` / `store_upload()`. Mail goes through `includes/mail.php`.
 9. Successful mutations usually `flash()` a message and `redirect()`.
 10. `render_header()` and `render_footer()` emit HTML. Admin roles get `render_sidebar()`. Menu pages use `render_menu_open()`.
-11. The browser runs `assets/js/i18n.js` (Spanish default, English optional, stored as `webmenu.lang`) and `assets/js/app.js` (nav, carousel, filters, QR, share, Suggest).
+11. The browser runs `assets/js/i18n.js` (Spanish default, English optional, stored as `webmenu.lang`) and `assets/js/app.js` (nav, carousel, filters, QR, share, Suggest, wait spinners).
 
 ---
 
@@ -97,7 +97,7 @@ Every request follows the same pipeline:
 | `includes/helpers.php` | `csrf_token()`, `csrf_field()` | CSRF token in the session. |
 | `includes/helpers.php` | `flash()`, `pull_flashes()` | One-request messages. |
 | `includes/helpers.php` | `home_for()` | Post-login destination by role. |
-| `includes/helpers.php` | `restaurant_is_public()`, `restaurant_plan_status()`, `restaurant_accepts_reviews()` | Tenant visibility and review eligibility. |
+| `includes/helpers.php` | `restaurant_is_public()`, `restaurant_plan_status()`, `restaurant_accepts_reviews()`, `restaurant_import_enabled()` | Tenant visibility, review eligibility, and menu import. |
 | `includes/layout.php` | `verify_csrf()` | Rejects POST without a matching token. |
 | `includes/layout.php` | `menu_context()` | Resolves slug, visibility, preview, and `menu_sections()`. |
 | `includes/layout.php` | `render_header()`, `render_footer()`, `render_sidebar()` | Page chrome. |
@@ -133,6 +133,10 @@ Every request follows the same pipeline:
 
 - `suggestion_is_limited()` increments `suggestion_usage` and rolls back if the daily cap is exceeded.
 - `suggest_menu_copy()` calls OpenAI through `ai_http_post()` and returns English and Spanish name/description.
+- `import_menu_from_upload()` sends extracted menu text or images to the same OpenAI key and returns bilingual categories and dishes.
+- `suggestion_cap_reached()` and `suggestion_record_use()` let import count one successful read without charging a failed request.
+
+`includes/menu_import.php` validates the import file, extracts text from PDF, Word, text, CSV, RTF, and spreadsheets, matches existing categories, keeps the review draft in the session, and saves new categories and dishes. PDF text extraction reads page content and maps embedded-font character codes through each font’s ToUnicode table. If a PDF has no usable text, embedded JPEG pages or pictures are sent as images.
 
 ---
 
@@ -274,7 +278,7 @@ The restaurant dashboard lists members with `restaurant_customers()`. The owner 
 
 ## 8. Restaurant admin flows (`admin/`)
 
-Every page starts with `require_restaurant_admin()`, which returns `[$user, $restaurant]`. The owner can open only that restaurant. Sidebar items come from `render_sidebar()`. Reviews and Dish reviews appear only when `restaurant_accepts_reviews()` is true for the owner’s plan.
+Every page starts with `require_restaurant_admin()`, which returns `[$user, $restaurant]`. The owner can open only that restaurant. Sidebar items come from `render_sidebar()`. Reviews and Dish reviews appear only when `restaurant_accepts_reviews()` is true for the owner’s plan. Import menu appears only when `restaurant_import_enabled()` is true.
 
 ### 8.1 Dashboard — `admin/index.php`
 
@@ -319,6 +323,15 @@ JSON endpoint used by the category and dish forms.
 
 A daily cap of 0 hides Suggest. A blank restaurant `suggestion_limit` uses the plan default from `plan_menu_limits()`.
 
+### 8.6a Import menu — `admin/import.php`
+
+1. `require_restaurant_admin()`. The page redirects away when `restaurant_import_enabled()` is false. The sidebar item is omitted in that case. The read action is also hidden when `suggestion_daily_cap()` is 0.
+2. POST `import`: CSRF, API key, daily cap, `menu_import_receive_upload()`, `menu_import_extract()`, `import_menu_from_upload()`.
+3. On success, `suggestion_record_use()` and `menu_import_store_draft()` with categories matched by `menu_import_match_categories()`.
+4. The review form can edit bilingual fields, prices, include flags, and dish categories. Nothing is written to the menu until save.
+5. POST `save`: `menu_import_save()` creates missing categories, then dishes. Existing rows are not updated. Duplicate dish names in the target category are skipped. `menu_capacity()` can skip items over the limit. Blank prices become `0.00`.
+6. POST `cancel` clears the session draft.
+
 ### 8.7 QR code — `admin/qr.php`
 
 Builds `absolute_url(menu_path($slug))`. `assets/js/qrcode.min.js` draws the code. Buttons copy, download PNG, print, or open the menu. If the slug later changes, the owner must print a new code.
@@ -353,6 +366,8 @@ POST saves site name, logo (`optional_upload('logo', 'site')`), social links, an
 ### 9.2 Restaurants — `system/restaurants.php`, `system/restaurant.php`
 
 List uses `restaurant_public_state()`: `suspended`, `unpublished`, `outside`, or `live`.
+
+A system admin turns menu import on or off with `import_enabled`. New Premium restaurants start enabled. Free, Basic, and Advanced restaurants start disabled. Existing Premium restaurants were enabled when the column was added.
 
 `system/restaurant.php` actions:
 
@@ -464,12 +479,12 @@ Reply
 
 ## 13. Plans, limits, and visibility
 
-| Plan | Reviews | Default categories | Default dishes | Default suggestions/day |
-| --- | --- | --- | --- | --- |
-| Free | No | 1 | 5 | 30 |
-| Basic | No | 3 | 15 | 30 |
-| Advanced | Yes | 5 | No limit | 30 |
-| Premium | Yes | No limit | No limit | 30 |
+| Plan | Reviews | Default categories | Default dishes | Default suggestions/day | Menu import default |
+| --- | --- | --- | --- | --- | --- |
+| Free | No | 1 | 5 | 30 | Off |
+| Basic | No | 3 | 15 | 30 | Off |
+| Advanced | Yes | 5 | No limit | 30 | Off |
+| Premium | Yes | No limit | No limit | 30 | On |
 
 Guest visibility (`restaurant_is_public()`):
 
@@ -490,7 +505,7 @@ Adding a category or dish is blocked when `menu_capacity()` is closed. Existing 
 - Static labels use `data-i18n`. Menu content uses `bilingual_attrs()` / `bilingual_text()`. Blank Spanish falls back to English.
 - Restaurant name, slug, prices, photos, contact, and QR stay the same in both languages.
 - Admin forms keep English and Spanish on separate tabs. The language menu translates labels, not field values.
-- `assets/js/app.js` handles sidebar toggle, carousel, auto-filters, category filter on the menu, copy/print/QR download, dish share, and Suggest fill-in.
+- `assets/js/app.js` handles sidebar toggle, carousel, auto-filters, category filter on the menu, copy/print/QR download, dish share, Suggest fill-in, and wait spinners. A full-page spinner appears while a menu file is read or saved, while a photo or logo is uploaded, and while email is sent. Suggest shows a spinner on the button. Menu import is a normal form post on `admin/import.php`.
 
 ---
 
@@ -533,6 +548,7 @@ Uploads:
 - `uploads/{restaurantId}/` logos and dish photos
 - `uploads/ads/` carousel images
 - `uploads/site/` site logo
+- Menu import files are read from the PHP temp path and are not stored in `uploads/`
 
 ---
 
@@ -566,7 +582,7 @@ Uploads:
 
 1. System admin creates the restaurant and owner on `system/restaurant.php`. Owner receives mail.
 2. Owner signs in at `login.php` -> `admin/index.php`.
-3. Branding, categories, dishes. Limits enforced by `menu_capacity()`.
+3. Branding, categories, dishes, and optional menu import. Limits enforced by `menu_capacity()`.
 4. Publish flag on branding. QR printed from `admin/qr.php`.
 5. Guests see the restaurant on `index.php` only while `restaurant_is_public()` is true.
 
@@ -607,6 +623,7 @@ Uploads:
 | `admin/dishes.php` | same | dish list, delete/toggle/move |
 | `admin/dish.php` | same | dish create/edit, image upload |
 | `admin/suggest.php` | same | `suggest_menu_copy()` JSON |
+| `admin/import.php` | same | upload, OpenAI import, review, save |
 | `admin/qr.php` | same | QR for public menu URL |
 | `admin/comments.php` | same | list and reply |
 | `admin/reviews.php` | same | `restaurant_reviews()` |
@@ -633,4 +650,4 @@ Uploads:
 
 ### Shared
 
-`includes/bootstrap.php`, `config.php` via `config/app.php`, `helpers.php`, `db.php`, `auth.php`, `data.php`, `uploads.php`, `mail.php`, `ai.php`, `layout.php`, `assets/js/app.js`, `assets/js/i18n.js`, `assets/js/qrcode.min.js`, `.htaccess`, `sql/schema.sql`.
+`includes/bootstrap.php`, `config.php` via `config/app.php`, `helpers.php`, `db.php`, `auth.php`, `data.php`, `uploads.php`, `menu_import.php`, `mail.php`, `ai.php`, `layout.php`, `assets/js/app.js`, `assets/js/i18n.js`, `assets/js/qrcode.min.js`, `.htaccess`, `sql/schema.sql`.

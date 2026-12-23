@@ -223,6 +223,7 @@ function sidebar_icon(string $key, string $alt = '', string $i18nKey = ''): stri
         'account' => '<circle cx="12" cy="8" r="3"/><path d="M5 19.2c.8-3.1 3.1-4.7 7-4.7s6.2 1.6 7 4.7"/>',
         'categories' => '<path d="M4 12.2V5.2h6.6l9 9-6.6 6.6z"/><circle cx="8.6" cy="9" r="1.1" fill="currentColor" stroke="none"/>',
         'dishes' => '<path d="M8 3.5v6.2a2 2 0 0 1-4 0V3.5"/><path d="M6 9.7V20.5"/><path d="M16 3.5c1.4 1.8 2.1 3.6 2.1 5.6 0 1.8-.9 3-2.1 3s-2.1-1.2-2.1-3c0-2 0.7-3.8 2.1-5.6z"/><path d="M16 12.1V20.5"/>',
+        'import' => '<path d="M12 4v10"/><path d="M8 10.5 12 14.5 16 10.5"/><path d="M5 18.5h14"/>',
         'branding' => '<path d="M12 4.2a7.6 7.6 0 1 0 0 15.2h1.1a1.8 1.8 0 0 0 0-3.6H12a1.8 1.8 0 0 1 0-3.6h.4A7.6 7.6 0 0 0 12 4.2z"/><circle cx="8.2" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="10.2" cy="7.3" r=".9" fill="currentColor" stroke="none"/><circle cx="13.6" cy="7.3" r=".9" fill="currentColor" stroke="none"/>',
         'qr' => '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2zM16 16h2v2h-2z"/>',
         'menu' => '<path d="M4 6.2A2.2 2.2 0 0 1 6.2 4H12v16H6.2A2.2 2.2 0 0 0 4 22.2z"/><path d="M20 6.2A2.2 2.2 0 0 0 17.8 4H12v16h5.8A2.2 2.2 0 0 1 20 22.2z"/>',
@@ -324,6 +325,9 @@ function render_sidebar(array $user, string $active): void
             ['key' => 'branding', 'href' => url('/admin/branding.php'), 'label' => 'Branding', 'sort' => 'Marca', 'i18n' => 'nav.branding'],
             ['key' => 'categories', 'href' => url('/admin/categories.php'), 'label' => 'Categories', 'sort' => 'Categorías', 'i18n' => 'nav.categories'],
             ['key' => 'dishes', 'href' => url('/admin/dishes.php'), 'label' => 'Dishes', 'sort' => 'Platos', 'i18n' => 'nav.dishes'],
+            restaurant_import_enabled($user)
+                ? ['key' => 'import', 'href' => url('/admin/import.php'), 'label' => 'Import menu', 'sort' => 'Importar menú', 'i18n' => 'nav.import']
+                : null,
             ['key' => 'qr', 'href' => url('/admin/qr.php'), 'label' => 'QR code', 'sort' => 'Código QR', 'i18n' => 'nav.qr'],
             ['key' => 'comments', 'href' => url('/admin/comments.php'), 'label' => 'Comments', 'sort' => 'Comentarios', 'i18n' => 'nav.comments'],
             restaurant_accepts_reviews(['plan' => $user['restaurant_plan'] ?? null])

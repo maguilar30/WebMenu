@@ -35,6 +35,7 @@ render_header('Guide', ['active' => 'guide', 'i18n' => 'nav.guide']);
     <li data-i18n="nav.branding">Branding</li>
     <li data-i18n="nav.categories">Categories</li>
     <li data-i18n="nav.dishes">Dishes</li>
+    <li data-i18n="guide.navImport">Import menu, when a system administrator has turned it on</li>
     <li data-i18n="nav.qr">QR code</li>
     <li data-i18n="nav.comments">Comments</li>
     <li data-i18n="nav.reviews">Reviews</li>
@@ -81,6 +82,9 @@ render_header('Guide', ['active' => 'guide', 'i18n' => 'nav.guide']);
   <?php guide_figure('13-dishes.png', 'guide.fig.dishes', 'Dishes'); ?>
   <p data-i18n="guide.dishLimit">The dish limit works like the category limit. When a limit is reached, dishes already saved can still be edited.</p>
   <p data-i18n="guide.dishSuggest">Suggest on the dish form works the same way as on a category: it fills both languages, and the owner saves when the words are right.</p>
+
+  <h3 data-i18n="guide.importTitle">Import a menu file</h3>
+  <p data-i18n="guide.importBody">Import menu reads a PDF, Word, text, CSV, spreadsheet, or photo and fills English and Spanish names and descriptions. Review the list, uncheck anything you do not want, then save. New groups are created, and dishes can go into an existing category or a new one. A blank price is saved as 0.00. The same daily suggestion limit used by Suggest applies.</p>
 
   <h3 data-i18n="guide.qrTitle">5. Print the QR code</h3>
   <p data-i18n="guide.qrBody">QR code is the card for the table. Scanning it opens this restaurant only. Copy the link, download a PNG, or print the page. Put the card where guests sit. If a system administrator later changes the public link, print a new card.</p>

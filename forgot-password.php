@@ -70,7 +70,7 @@ render_header('Reset password', ['narrow' => true, 'noindex' => true, 'i18n' => 
       <iframe class="mail-frame"<?= i18n_aria('auth.resetPreview') ?> title="Reset email" srcdoc="<?= h((string) $localMail['html']) ?>"></iframe>
     </div>
   <?php endif; ?>
-  <form method="post" class="stack">
+  <form method="post" class="stack" data-loader="auth.sending">
     <?= csrf_field() ?>
     <div>
       <label for="email" data-i18n="auth.email">Email</label>
