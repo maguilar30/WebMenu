@@ -51,6 +51,7 @@ CREATE TABLE restaurants (
   dish_limit_mode ENUM('plan', 'custom', 'unlimited') NOT NULL DEFAULT 'plan',
   dish_limit INT UNSIGNED NULL,
   suggestion_limit INT UNSIGNED NULL,
+  import_enabled TINYINT(1) NOT NULL DEFAULT 0,
   plan_starts_on DATE NOT NULL,
   plan_ends_on DATE NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
