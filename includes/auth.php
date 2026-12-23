@@ -81,7 +81,8 @@ function current_user(bool $refresh = false): ?array
     }
     $stmt = db()->prepare(
         'SELECT u.*, r.name AS restaurant_name, r.slug AS restaurant_slug, r.plan AS restaurant_plan,
-                r.is_active AS restaurant_active, r.is_published AS restaurant_published
+                r.is_active AS restaurant_active, r.is_published AS restaurant_published,
+                r.import_enabled AS restaurant_import_enabled
          FROM users u
          LEFT JOIN restaurants r ON r.id = u.restaurant_id
          WHERE u.id = ?
